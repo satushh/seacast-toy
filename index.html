@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEACAST in a toy network</title>
+<style>
+:root{
+--surface-1:#ffffff;--surface-2:#ffffff;--bg-neutral:#f1f2f4;
+--text-primary:#16181d;--text-secondary:#5b616e;
+--border:#e3e5e9;--border-strong:#c4c9d1;
+--bg-accent:#e8eefc;--text-accent:#1f4fbf;--border-accent:#9db5ee;
+--text-success:#2f6b12;--radius:8px;
+}
+@media (prefers-color-scheme: dark){
+:root{
+color-scheme:dark;
+--surface-1:#14161a;--surface-2:#1c1f25;--bg-neutral:#23272e;
+--text-primary:#eceef2;--text-secondary:#a3a9b5;
+--border:#2e333b;--border-strong:#4a505b;
+--bg-accent:#1b2b55;--text-accent:#9db8ff;--border-accent:#3c5bb0;
+--text-success:#9bd16a;
+}
+}
+*{box-sizing:border-box}
+html{background:var(--surface-1)}
+body{margin:0 auto;max-width:728px;padding:32px 24px 48px;background:var(--surface-1);color:var(--text-primary);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55}
+h1{font-size:24px;line-height:1.25;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em}
+.lede{margin:0 0 24px;color:var(--text-secondary);font-size:15px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+button{font:inherit;font-size:14px;height:34px;padding:0 12px;border-radius:var(--radius);background:transparent;
+border:1px solid var(--border-strong);color:var(--text-primary);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--text-accent);outline-offset:2px}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--text-accent);margin:0}
+.arr{color:var(--text-secondary);flex:none}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:600px;display:block}
+.ts{font-size:12px;fill:var(--text-secondary);font-family:inherit}
+ol.how{margin:28px 0 0;padding:0 0 0 22px;font-size:15px}
+ol.how li{margin:0 0 8px;padding-left:4px}
+ol.how b{font-weight:600}
+.note{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--border);font-size:13px;color:var(--text-secondary)}
+.note a{color:var(--text-accent)}
+</style>
+</head>
+<body>
+<h1>How SEACAST spreads a payload</h1>
+<p class="lede">A toy run on a builder and six nodes. Press Play, then switch to Whole envelope to compare with sending one big message.</p>
+<p class="sr-only">Animated toy network of a builder and six nodes showing how SEACAST spreads a payload as eight coded chunks that are forwarded on arrival, compared with sending the whole envelope.</p>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;font-size:13px;color:var(--text-secondary)">
+<span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:4px 10px;color:var(--text-primary)">Envelope · 64 KiB</span>
+<svg class="arr" width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M1 6h14M11 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:4px 10px;color:var(--text-primary)">Snappy · 48 KiB</span>
+<svg class="arr" width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M1 6h14M11 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span id="cut" style="display:inline-flex;align-items:center;gap:8px"></span>
+</div>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px">
+<button id="mS" aria-pressed="true">SEACAST</button>
+<button id="mW" aria-pressed="false">Whole envelope</button>
+<label style="font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;margin-left:6px"><input type="checkbox" id="loss"> Drop 1 in 4 pieces</label>
+<span style="flex:1"></span>
+<button id="play"><span id="playL">Play</span></button>
+<button id="step">Step</button>
+<button id="reset">Reset</button>
+</div>
+<div class="scroll"><svg id="net" width="100%" viewBox="0 0 680 280" role="img" aria-label="Network of a builder and six nodes with the pieces each one holds"></svg></div>
+<p id="cap" style="font-size:13px;color:var(--text-secondary);margin:2px 0 12px;min-height:20px"></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 12px">
+<div style="background:var(--bg-neutral);border-radius:var(--radius);padding:10px 14px"><div style="font-size:13px;color:var(--text-secondary)">Step</div><div id="sT" style="font-size:24px;font-weight:500">0</div></div>
+<div style="background:var(--bg-neutral);border-radius:var(--radius);padding:10px 14px"><div style="font-size:13px;color:var(--text-secondary)">Nodes done</div><div id="sD" style="font-size:24px;font-weight:500">0 / 6</div></div>
+<div style="background:var(--bg-neutral);border-radius:var(--radius);padding:10px 14px"><div style="font-size:13px;color:var(--text-secondary)">12 KiB pieces sent</div><div id="sS" style="font-size:24px;font-weight:500">0</div></div>
+<div style="background:var(--bg-neutral);border-radius:var(--radius);padding:10px 14px"><div style="font-size:13px;color:var(--text-secondary)">Duplicate or dropped</div><div id="sW" style="font-size:24px;font-weight:500">0</div></div>
+</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary)">
+<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#7F77DD;margin-right:6px"></span>Data chunk</span>
+<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#1D9E75;margin-right:6px"></span>Parity chunk</span>
+<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#7F77DD;opacity:0.35;margin-right:6px"></span>Rebuilt after decode</span>
+<span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text-secondary);margin-right:6px"></span>Ask for a chunk</span>
+<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#888780;margin-right:6px"></span>Piece of the whole envelope</span>
+</div>
+<script>
+(function(){
+var K=4,N=8,R=2,U=2,HW=56,HH=25;
+var NAMES=['Builder','Node 1','Node 2','Node 3','Node 4','Node 5','Node 6'];
+var POS=[[76,140],[236,50],[236,230],[406,50],[406,230],[576,50],[576,230]];
+var EDGES=[[0,1],[0,2],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4],[3,5],[3,6],[4,5],[4,6],[5,6]];
+var NB=NAMES.map(function(){return [];});EDGES.forEach(function(e){NB[e[0]].push(e[1]);NB[e[1]].push(e[0]);});
+var COL=function(c){return c<K?'#7F77DD':'#1D9E75';};
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function cnt(a){var s=0;for(var i=0;i<a.length;i++)if(a[i]>0)s++;return s;}
+function fresh(mode,loss){
+var n=NAMES.length;
+var S={mode:mode,loss:loss,t:0,sent:0,dup:0,lost:0,flights:[],rand:rng(7),
+have:NAMES.map(function(_,i){var a=[];for(var c=0;c<N;c++)a.push(i===0?1:0);return a;}),
+done:NAMES.map(function(_,i){return i===0;}),
+known:NAMES.map(function(){return NAMES.map(function(){var a=[];for(var c=0;c<N;c++)a.push(0);return a;});}),
+kdone:NAMES.map(function(){return NAMES.map(function(){return false;});}),
+pushQ:NAMES.map(function(){return [];}),askIn:NAMES.map(function(){return [];}),askFly:[],pend:NAMES.map(function(){return [];}),
+seen:NAMES.map(function(_,i){return i===0;}),
+got:NAMES.map(function(_,i){return i===0;}),src:NAMES.map(function(){return -1;}),xf:[],rr:NAMES.map(function(){return 0;}),
+kgot:NAMES.map(function(){return NAMES.map(function(){return false;});}),
+newly:[],asked:0,pushed:0,answered:0};
+for(var c=0;c<N;c++)S.pushQ[0].push({c:c,left:R,ex:-1});
+return S;
+}
+function stepSeacast(S){
+var out=[];S.flights=[];
+var load=NAMES.map(function(){return 0;});
+S.askFly.forEach(function(a){S.flights.push({from:a.from,to:a.to,c:a.c,kind:'ask'});});
+for(var n=0;n<NAMES.length;n++){
+var b=U,sentNow={};
+while(b>0&&S.askIn[n].length){
+var a=S.askIn[n].shift();
+if(S.kdone[n][a.from]||S.known[n][a.from][a.c]||!S.have[n][a.c])continue;
+out.push({from:n,to:a.from,c:a.c,ans:true});sentNow[a.from+':'+a.c]=1;b--;
+}
+S.pushQ[n].sort(function(x,y){return y.left-x.left;});
+for(var i=0;i<S.pushQ[n].length;i++){
+var it=S.pushQ[n][i];
+if(b<=0)break;
+if(it.left<=0)continue;
+var cand=NB[n].filter(function(p){return p!==it.ex&&p!==0&&!S.known[n][p][it.c]&&!sentNow[p+':'+it.c]&&!S.kdone[n][p]&&cnt(S.known[n][p])+load[p]<K;});
+if(!cand.length){it.left=0;continue;}
+cand.sort(function(p,q){return (cnt(S.known[n][p])+load[p])-(cnt(S.known[n][q])+load[q])||p-q;});
+var p=cand[0];
+out.push({from:n,to:p,c:it.c});sentNow[p+':'+it.c]=1;load[p]++;it.left--;b--;
+}
+S.pushQ[n]=S.pushQ[n].filter(function(it){return it.left>0;});
+}
+var arrived=NAMES.map(function(){return 0;});
+out.forEach(function(o){
+S.sent++;
+var drop=S.loss&&S.rand()<0.25;
+S.flights.push({from:o.from,to:o.to,c:o.c,kind:'chunk',drop:drop});
+if(drop){S.lost++;return;}
+if(S.have[o.to][o.c]){S.dup++;}
+else{S.have[o.to][o.c]=1;arrived[o.to]++;S.seen[o.to]=true;S.pushQ[o.to].push({c:o.c,left:R,ex:o.from});}
+S.pend[o.to]=S.pend[o.to].filter(function(a){return a.c!==o.c;});
+});
+S.askFly.forEach(function(a){S.askIn[a.to].push({from:a.from,c:a.c});});S.askFly=[];
+var newly=[];
+for(var m=1;m<NAMES.length;m++){
+if(!S.done[m]&&cnt(S.have[m])>=K){S.done[m]=true;newly.push(m);
+for(var c=0;c<N;c++)if(!S.have[m][c])S.have[m][c]=2;S.pend[m]=[];}
+}
+EDGES.forEach(function(e){var a=e[0],b2=e[1];
+for(var c=0;c<N;c++){S.known[a][b2][c]=S.have[b2][c]?1:0;S.known[b2][a][c]=S.have[a][c]?1:0;}
+S.kdone[a][b2]=S.done[b2];S.kdone[b2][a]=S.done[a];
+if(cnt(S.have[a]))S.seen[b2]=true;if(cnt(S.have[b2]))S.seen[a]=true;});
+var asked=0;
+for(var q=1;q<NAMES.length;q++){
+if(S.done[q])continue;
+S.pend[q]=S.pend[q].filter(function(a){return S.t-a.t0<3;});
+if(!S.seen[q]||arrived[q]>0)continue;
+var need=K-cnt(S.have[q])-S.pend[q].length;
+while(need>0){
+var best=null;
+NB[q].forEach(function(p){
+if(S.pend[q].some(function(a){return a.to===p;}))return;
+for(var c=0;c<N;c++){
+if(S.have[q][c]||!S.known[q][p][c]||S.pend[q].some(function(a){return a.c===c;}))continue;
+var rar=NB[q].filter(function(z){return S.known[q][z][c];}).length;
+if(!best||rar<best.rar)best={to:p,c:c,rar:rar};
+}
+});
+if(!best)break;
+S.pend[q].push({to:best.to,c:best.c,t0:S.t});S.askFly.push({from:q,to:best.to,c:best.c});need--;asked++;
+}
+}
+S.t++;S.newly=newly;S.asked=asked;
+S.pushed=out.filter(function(o){return !o.ans;}).length;S.answered=out.filter(function(o){return o.ans;}).length;
+}
+function stepWhole(S){
+S.flights=[];
+for(var n=0;n<NAMES.length;n++){
+if(!S.got[n])continue;
+NB[n].forEach(function(p){if(p!==0&&p!==S.src[n]&&!S.kgot[n][p]&&!S.xf.some(function(x){return x.from===n&&x.to===p;}))S.xf.push({from:n,to:p,u:0,live:true});});
+}
+S.xf.forEach(function(x){if(x.live&&x.u<K&&S.kgot[x.from][x.to])x.live=false;});
+for(var m=0;m<NAMES.length;m++){
+var act=S.xf.filter(function(x){return x.from===m&&x.live&&x.u<K;});
+var b=U,i=0,guard=0;
+while(b>0&&act.some(function(x){return x.u<K;})&&guard++<50){
+var x=act[(S.rr[m]+i)%act.length];i++;
+if(x.u>=K)continue;
+var drop=S.loss&&S.rand()<0.25;
+S.flights.push({from:x.from,to:x.to,c:x.u,kind:'unit',drop:drop});S.sent++;b--;
+if(drop)S.lost++;else x.u++;
+}
+if(act.length)S.rr[m]=(S.rr[m]+i)%act.length;
+}
+var newly=[];
+S.xf.forEach(function(x){if(x.u>=K&&!S.got[x.to]&&newly.indexOf(x.to)<0){newly.push(x.to);S.src[x.to]=x.from;}});
+newly.forEach(function(n){S.got[n]=true;});
+EDGES.forEach(function(e){S.kgot[e[0]][e[1]]=S.got[e[1]];S.kgot[e[1]][e[0]]=S.got[e[0]];});
+var useful=0;
+for(var q=1;q<NAMES.length;q++)useful+=prog(S,q);
+S.dup=S.sent-S.lost-useful;S.t++;S.newly=newly;S.asked=0;S.answered=0;S.pushed=0;
+}
+function prog(S,n){
+if(S.mode==='seacast')return cnt(S.have[n]);
+if(S.got[n])return K;
+var mx=0;S.xf.forEach(function(x){if(x.to===n&&x.u>mx)mx=x.u;});return mx;
+}
+function allDone(S){return (S.mode==='seacast'?S.done:S.got).every(Boolean);}
+function doneCount(S){var a=S.mode==='seacast'?S.done:S.got,s=0;for(var i=1;i<a.length;i++)if(a[i])s++;return s;}
+
+var NS='http://www.w3.org/2000/svg';
+var $=function(id){return document.getElementById(id);};
+var svg=$('net'),mode='seacast',S=fresh(mode,false),shown=null,busy=false,playing=false,raf=0,timer=0;
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var DUR=reduce?0:850;
+function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function clip(a,b){var dx=b[0]-a[0],dy=b[1]-a[1];var t=Math.min(dx?HW/Math.abs(dx):1e9,dy?HH/Math.abs(dy):1e9);
+return [[a[0]+dx*t,a[1]+dy*t],[b[0]-dx*t,b[1]-dy*t]];}
+var gE=el('g',{},svg),gN=el('g',{},svg),gF=el('g',{},svg),nodeEls=[];
+EDGES.forEach(function(e){var c=clip(POS[e[0]],POS[e[1]]);
+el('line',{x1:c[0][0],y1:c[0][1],x2:c[1][0],y2:c[1][1],stroke:'var(--border-strong)','stroke-width':1},gE);});
+NAMES.forEach(function(nm,i){
+var x=POS[i][0],y=POS[i][1],g=el('g',{},gN);
+var box=el('rect',{x:x-HW,y:y-HH,width:HW*2,height:HH*2,rx:8,'stroke-width':0.5},g);
+box.style.fill='var(--surface-2)';box.style.stroke='var(--border-strong)';
+var nameT=el('text',{x:x-47,y:y-9,'dominant-baseline':'central','class':'ts'},g);nameT.textContent=nm;nameT.style.fontSize='12px';nameT.style.fill='var(--text-primary)';
+var stat=el('text',{x:x+47,y:y-9,'text-anchor':'end','dominant-baseline':'central','class':'ts'},g);stat.style.fontSize='12px';
+var cells=el('g',{},g);
+nodeEls.push({box:box,stat:stat,cells:cells,x:x,y:y,rects:[]});
+});
+function buildCells(){
+nodeEls.forEach(function(ne){
+while(ne.cells.firstChild)ne.cells.removeChild(ne.cells.firstChild);
+ne.rects=[];
+var m=mode==='seacast'?N:K,w=mode==='seacast'?10:22;
+for(var c=0;c<m;c++){
+var r=el('rect',{x:ne.x-47+c*(w+2),y:ne.y+4,width:w,height:10,rx:2,'stroke-width':0.5},ne.cells);
+r.style.stroke='var(--border-strong)';ne.rects.push(r);
+}
+});
+}
+function snap(){
+return {have:S.have.map(function(a){return a.slice();}),done:(S.mode==='seacast'?S.done:S.got).slice(),
+prog:NAMES.map(function(_,i){return prog(S,i);})};
+}
+function draw(){
+nodeEls.forEach(function(ne,i){
+var d=shown.done[i];
+ne.box.style.stroke=d&&i>0?'var(--text-success)':'var(--border-strong)';
+ne.box.setAttribute('stroke-width',d&&i>0?1.5:0.5);
+ne.stat.textContent=i===0?'source':(d?(mode==='seacast'?'decoded':'done'):(shown.prog[i]+'/'+(mode==='seacast'?N:K)));
+ne.stat.style.fill=d&&i>0?'var(--text-success)':'var(--text-secondary)';
+ne.rects.forEach(function(r,c){
+var v=mode==='seacast'?shown.have[i][c]:(c<shown.prog[i]?1:0);
+r.style.fill=v?(mode==='seacast'?COL(c):'#888780'):'transparent';
+r.style.fillOpacity=v===2?0.35:1;
+});
+});
+$('sT').textContent=S.t;
+$('sD').textContent=doneCount(S)+' / '+(NAMES.length-1);
+$('sS').textContent=S.sent;
+$('sW').textContent=S.dup+S.lost;
+}
+function list(ids){
+if(ids.length===1)return NAMES[ids[0]];
+var nums=ids.map(function(i){return NAMES[i].replace('Node ','');});
+return 'Nodes '+nums.slice(0,-1).join(', ')+' and '+nums[nums.length-1];
+}
+function caption(){
+var t;
+if(S.t===0)t=mode==='seacast'?'The builder holds all 8 chunks. Press play.':'The builder holds the whole envelope. Press play.';
+else if(allDone(S))t='Every node has the payload after '+S.t+' steps.';
+else if(mode==='seacast'){
+if(S.newly.length)t=list(S.newly)+(S.newly.length>1?' each hold':' holds')+' 4 of 8 and rebuild'+(S.newly.length>1?'':'s')+' the payload.';
+else if(S.t===1)t='The first chunks land. Each node announces what it holds as a bitmap.';
+else if(S.answered)t='Peers answer asks while new chunks keep being pushed on.';
+else t='Each chunk is checked on arrival, then pushed to 2 peers at once. Others ask by index.';
+}else{
+if(S.newly.length)t=list(S.newly)+(S.newly.length>1?' have':' has')+' the whole envelope and can start forwarding.';
+else t='A node forwards nothing until the whole envelope has arrived.';
+}
+$('cap').textContent=t;
+}
+function startFlights(fl){
+while(gF.firstChild)gF.removeChild(gF.firstChild);
+var groups={};
+fl.forEach(function(f){var k=f.from+'>'+f.to;(groups[k]=groups[k]||[]).push(f);});
+fl.forEach(function(f){
+var g=groups[f.from+'>'+f.to];f.k=g.indexOf(f);f.m=g.length;
+var c=clip(POS[f.from],POS[f.to]);f.a=c[0];f.b=c[1];
+var dx=f.b[0]-f.a[0],dy=f.b[1]-f.a[1],len=Math.sqrt(dx*dx+dy*dy)||1;
+f.nx=-dy/len*7;f.ny=dx/len*7;
+if(f.kind==='ask'){f.el=el('circle',{r:4,fill:'none','stroke-width':1.5},gF);f.el.style.stroke='var(--text-secondary)';}
+else{f.el=el('rect',{width:10,height:10,rx:2},gF);f.el.style.fill=f.kind==='unit'?'#888780':COL(f.c);}
+});
+}
+function moveFlights(fl,p){
+fl.forEach(function(f){
+var q=Math.max(0,Math.min(1,p*(1+0.22*(f.m-1))-0.22*f.k));
+var op=1;
+if(f.drop){if(q>0.5){op=Math.max(0,1-(q-0.5)*5);q=0.5;}}
+var x=f.a[0]+(f.b[0]-f.a[0])*q+f.nx,y=f.a[1]+(f.b[1]-f.a[1])*q+f.ny;
+if(f.kind==='ask'){f.el.setAttribute('cx',x);f.el.setAttribute('cy',y);}
+else{f.el.setAttribute('x',x-5);f.el.setAttribute('y',y-5);}
+f.el.style.opacity=op;
+});
+}
+function setPlay(){
+$('playL').textContent=playing?'Pause':'Play';
+}
+function finish(){
+while(gF.firstChild)gF.removeChild(gF.firstChild);
+shown=snap();draw();caption();busy=false;
+if(allDone(S)){playing=false;setPlay();}
+else if(playing)timer=setTimeout(run,160);
+}
+function run(){
+if(busy||allDone(S))return;
+busy=true;
+if(mode==='seacast')stepSeacast(S);else stepWhole(S);
+var fl=S.flights;
+if(!DUR||!fl.length){finish();return;}
+startFlights(fl);
+var t0=performance.now();
+(function frame(now){
+var p=Math.min(1,((now||performance.now())-t0)/DUR);
+moveFlights(fl,p);
+if(p<1)raf=requestAnimationFrame(frame);else finish();
+})(t0);
+}
+function reset(){
+cancelAnimationFrame(raf);clearTimeout(timer);busy=false;playing=false;setPlay();
+while(gF.firstChild)gF.removeChild(gF.firstChild);
+S=fresh(mode,$('loss').checked);buildCells();shown=snap();draw();caption();
+var sq=function(c,o){return '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:'+c+';opacity:'+o+'"></span>';};
+var h='';
+if(mode==='seacast'){h='<span style="display:inline-flex;gap:2px">';for(var c=0;c<N;c++)h+=sq(COL(c),1);h+='</span><span>4 data + 4 parity · any 4 rebuild it</span>';}
+else h='<span style="display:inline-block;width:54px;height:12px;border-radius:2px;background:#888780"></span><span>1 message · forwarded only when whole</span>';
+$('cut').innerHTML=h;
+var on=function(b,a){b.setAttribute('aria-pressed',a?'true':'false');b.style.background=a?'var(--bg-accent)':'';b.style.color=a?'var(--text-accent)':'';b.style.borderColor=a?'var(--border-accent)':'';};
+on($('mS'),mode==='seacast');on($('mW'),mode==='whole');
+}
+$('mS').addEventListener('click',function(){mode='seacast';reset();});
+$('mW').addEventListener('click',function(){mode='whole';reset();});
+$('loss').addEventListener('change',reset);
+$('reset').addEventListener('click',reset);
+$('step').addEventListener('click',function(){playing=false;setPlay();clearTimeout(timer);run();});
+$('play').addEventListener('click',function(){
+if(allDone(S))reset();
+playing=!playing;setPlay();
+if(playing)run();else clearTimeout(timer);
+});
+reset();
+})();
+</script>
+
+<ol class="how">
+<li><b>Cut.</b> The builder compresses the envelope, cuts it into K chunks (one per 16 KiB), adds K parity chunks, and commits to all of them with a Merkle root.</li>
+<li><b>Push.</b> A node checks each chunk against that root and pushes it to 2 peers right away, without waiting for the rest.</li>
+<li><b>Announce and ask.</b> Nodes tell peers what they hold as a bitmap, and ask by index for chunks they lack.</li>
+<li><b>Decode at half.</b> Any K of the 2K chunks rebuild the envelope, which is then imported as usual.</li>
+</ol>
+<p class="note">This is a toy model. The network, speeds and scheduling are illustrative, not measurements. The chunk size, the equal parity, the push to 2 peers, and the bitmaps and asks follow Csaba Kiraly’s Prysm branch <a href="https://github.com/cskiraly/prysm/tree/seacast-devnet-clean">seacast-devnet-clean</a>.</p>
+</body>
+</html>
