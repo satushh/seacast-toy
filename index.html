@@ -360,5 +360,1423 @@ reset();
 <li><b>Decode at half.</b> Any K of the 2K chunks rebuild the envelope, which is then imported as usual.</li>
 </ol>
 <p class="note">This is a toy model. The network, speeds and scheduling are illustrative, not measurements. The chunk size, the equal parity, the push to 2 peers, and the bitmaps and asks follow Csaba Kiraly’s Prysm branch <a href="https://github.com/cskiraly/prysm/tree/seacast-devnet-clean">seacast-devnet-clean</a>.</p>
+<section class="adv" id="adv" aria-labelledby="advH">
+<style>
+.adv{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--q1:#cde2fb;--q2:#9ec5f4;--q3:#6da7ec;--q4:#3987e5;--qd:#184f95;--good:#2f6b12;--bad:#b42318;
+margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
+@media (prefers-color-scheme: dark){.adv{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--q1:#184f95;--q2:#256abf;--q3:#3987e5;--q4:#6da7ec;--qd:#b7d3f6;--good:#9bd16a;--bad:#f28b82}}
+.adv h2{font-size:20px;line-height:1.3;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em}
+.adv h3{font-size:14px;line-height:1.4;font-weight:600;margin:0 0 8px}
+.adv-open>summary{list-style:none;display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:var(--radius);border:1px solid var(--border-accent);background:var(--bg-accent);color:var(--text-accent);font-size:14px;cursor:pointer;user-select:none}
+.adv-open>summary::-webkit-details-marker{display:none}
+.adv-open>summary:focus-visible,.adv-tbl>summary:focus-visible{outline:2px solid var(--text-accent);outline-offset:2px}
+.adv-open[open]>summary{margin-bottom:20px}
+.adv-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 6px;font-size:13px;color:var(--text-secondary)}
+.adv-row label{display:flex;align-items:center;gap:8px}
+.adv select{font:inherit;font-size:14px;height:34px;max-width:100%;padding:0 8px;border-radius:var(--radius);border:1px solid var(--border-strong);background:var(--surface-1);color:var(--text-primary)}
+.adv select:focus-visible{outline:2px solid var(--text-accent);outline-offset:2px}
+.adv-netnote{font-size:12.5px;color:var(--text-secondary);margin:0 0 14px}
+.adv-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:8px 0;margin:0;background:var(--surface-1)}
+@media (min-width:640px){.adv-stats{position:sticky;top:0;z-index:3}}
+@media (max-width:560px){.adv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.adv-tile{background:var(--bg-neutral);border-radius:var(--radius);padding:9px 12px;min-width:0}
+.adv-tile-l{font-size:12px;color:var(--text-secondary);line-height:1.3}
+.adv-tile-v{font-size:22px;font-weight:600;line-height:1.3;margin-top:2px;white-space:nowrap}
+.adv-tile-d{font-size:12px;line-height:1.35;color:var(--text-secondary);min-height:16px}
+.adv-tile-d.good{color:var(--good)}
+.adv-tile-d.bad{color:var(--bad)}
+.adv-status{font-size:12.5px;color:var(--text-secondary);margin:2px 0 18px;min-height:18px}
+.adv-dim{transition:opacity .15s}
+.adv.busy .adv-dim{opacity:.55}
+.adv-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px}
+.adv-presets span{font-size:13px;color:var(--text-secondary);margin-right:4px}
+.adv-presets button[aria-pressed=true]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)}
+.adv-hint{font-size:12.5px;color:var(--text-secondary);margin:8px 0 0}
+.adv-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:6px 0 0}
+@media (max-width:560px){.adv-groups{grid-template-columns:1fr}}
+.adv-group{margin:12px 0 0}
+.adv-group h4{font-size:12px;font-weight:600;color:var(--text-secondary);margin:0 0 2px;text-transform:none}
+.adv-card{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);cursor:pointer}
+.adv-card input{margin-top:3px;flex:none}
+.adv-card-n{flex:none;min-width:18px;font-size:12px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums;line-height:1.6}
+.adv-card-t{min-width:0}
+.adv-card-name{display:block;font-size:14px;font-weight:600;line-height:1.35}
+.adv-card-rule{display:block;font-size:12.5px;color:var(--text-secondary);line-height:1.4}
+.adv-card-need{display:block;font-size:12px;color:var(--text-accent);margin-top:2px}
+.adv-card.off{cursor:default}
+.adv-card.off .adv-card-t,.adv-card.off .adv-card-n{opacity:.45}
+.adv-sec{margin:28px 0 0}
+.adv-readout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--text-secondary);margin:0 0 6px}
+.adv-readout b{color:var(--text-primary);font-weight:600}
+.adv-canvas{position:relative}
+.adv canvas{display:block;width:100%;max-width:100%}
+.adv-play{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0 0}
+.adv-play input[type=range]{flex:1 1 160px;min-width:0;accent-color:var(--text-accent)}
+.adv-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text-secondary);margin:8px 0 0}
+.adv-legend label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.adv-sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
+.adv-key{display:inline-block;width:16px;height:2px;border-radius:1px;margin-right:6px;vertical-align:3px}
+.adv-tip{position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:6px;padding:6px 9px;font-size:12px;line-height:1.5;color:var(--text-primary);box-shadow:0 2px 10px rgba(0,0,0,.10);white-space:nowrap;z-index:4}
+.adv-tip .v{font-weight:600}
+.adv-tip .n{color:var(--text-secondary)}
+.adv-plot{position:relative;margin-top:6px}
+.adv-plot svg{display:block;width:100%;overflow:visible}
+.adv-plot .tick{font-size:11px;fill:var(--text-secondary);font-family:inherit;font-variant-numeric:tabular-nums}
+.adv-tbl{margin:10px 0 0}
+.adv-tbl>summary{cursor:pointer;font-size:13px;color:var(--text-accent);width:max-content}
+.adv-tablewrap{overflow-x:auto;margin-top:8px}
+.adv table{border-collapse:collapse;font-size:12.5px;width:100%}
+.adv th,.adv td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;white-space:nowrap}
+.adv th{font-weight:600;color:var(--text-secondary)}
+.adv th:first-child,.adv td:first-child{text-align:left;padding-left:0}
+</style>
+<h2 id="advH">Advanced: every card, a bigger network</h2>
+<p class="lede">Csaba Kiraly's specification builds SEACAST from 17 small mechanisms he calls cards. Here all of them run on a network of a few hundred nodes, with real link speeds and latencies. Switch any card off and see what it costs.</p>
+<details class="adv-open" id="advD">
+<summary>Open the advanced simulator</summary>
+<div class="adv-row">
+<label>Network <select id="aNet"></select></label>
+<label>Nodes <select id="aN"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option></select></label>
+<button id="aSeed" type="button">New network</button>
+<span id="aSeedL"></span>
+</div>
+<p class="adv-netnote" id="aNetNote"></p>
+<div class="adv-block">
+<div class="adv-stats adv-dim" id="aStats">
+<div class="adv-tile"><div class="adv-tile-l">Half the nodes have it</div><div class="adv-tile-v" id="aV50">-</div><div class="adv-tile-d" id="aD50"></div></div>
+<div class="adv-tile"><div class="adv-tile-l">99% of nodes have it</div><div class="adv-tile-v" id="aV99">-</div><div class="adv-tile-d" id="aD99"></div></div>
+<div class="adv-tile"><div class="adv-tile-l">Received per node</div><div class="adv-tile-v" id="aVrx">-</div><div class="adv-tile-d" id="aDrx"></div></div>
+<div class="adv-tile"><div class="adv-tile-l">Sent by the builder</div><div class="adv-tile-v" id="aVsrc">-</div><div class="adv-tile-d" id="aDsrc"></div></div>
+</div>
+<p class="adv-status" id="aStatus" aria-live="polite"></p>
+<h3>The cards</h3>
+<div class="adv-presets" role="group" aria-label="Card presets"><span>Presets</span>
+<button type="button" data-tier="0">Card 0</button><button type="button" data-tier="1">Tier 1</button><button type="button" data-tier="2">Tier 2</button><button type="button" data-tier="3">Tier 3</button><button type="button" data-tier="4">Tier 4: every card</button>
+</div>
+<p class="adv-hint" id="aHint0" hidden>Card 1 is off, so the payload travels whole as one gossip message, as it does today (card 0). Only card 15 still has something to act on.</p>
+<div class="adv-groups" id="aGroups"></div>
+</div>
+<div class="adv-sec adv-dim">
+<h3>The network as the payload spreads</h3>
+<div class="adv-readout"><span id="aT"></span><span id="aDone"></span></div>
+<div class="adv-canvas"><canvas id="aCv" role="img" aria-label="Map of the simulated nodes, grouped by region, colored by how much of the payload each holds"></canvas><div class="adv-tip" id="aMapTip" hidden></div></div>
+<div class="adv-play">
+<button type="button" id="aPlay">Play</button>
+<input type="range" id="aScrub" min="0" max="0" value="0" step="1" aria-label="Time since the builder published">
+<select id="aSpeed" aria-label="Playback speed"><option value="0.1">Slow, 1/10</option><option value="0.25" selected>Slow, 1/4</option><option value="1">Real time</option></select>
+</div>
+<div class="adv-legend" aria-hidden="true">
+<span><span class="adv-sw" style="border:1.5px solid var(--border-strong)"></span>No chunks yet</span>
+<span><span class="adv-sw" style="background:var(--q1)"></span>Under a quarter</span>
+<span><span class="adv-sw" style="background:var(--q2)"></span>Under half</span>
+<span><span class="adv-sw" style="background:var(--q3)"></span>Under three quarters</span>
+<span><span class="adv-sw" style="background:var(--q4)"></span>Almost there</span>
+<span><span class="adv-sw" style="background:var(--qd)"></span>Has the payload</span>
+<span>Squares: datacenter nodes</span>
+</div>
+</div>
+<div class="adv-sec adv-dim">
+<h3>Share of nodes holding the payload, by time since the builder published</h3>
+<div class="adv-legend" id="aKey"></div>
+<div class="adv-plot"><svg id="aSvg" role="img"></svg><div class="adv-tip" id="aTip" hidden></div></div>
+<details class="adv-tbl"><summary>Show the numbers as a table</summary><div class="adv-tablewrap"><table id="aTbl"></table></div></details>
+</div>
+<p class="note">How this works: the simulator runs the pseudocode of <code>seacast-lite.md</code> in Csaba Kiraly's <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> one event at a time, for one 1 MiB payload: 64 data chunks of about 12 KB, and with card 6 as many parity chunks. Its network is the one the spec's own toy simulator uses: home links at 50 Mbps up and 100 down, datacenter links at 1 Gbps, one-way latencies of 8 to 110 ms between five regions, 70 connections per node (35 at 100 nodes) of which 8 form the gossipsub mesh, and a 700 ms heartbeat. Each card switches on and off on its own, as the toy's <code>--without</code> does, and a card whose needs are off runs without them. On the toy's recorded test cells it comes within about 10% on time and bytes. It is a model, so its numbers are not measurements. What each card does and what it costs: <a href="https://notes.ethereum.org/@cskiraly/segmented-stack-cards">Segmented payload diffusion, card by card</a>.</p>
+</details>
+<script>
+// SEACAST, every card: an event-driven model of seacast-lite.md (cskiraly/seacast-spec) with each of
+// cards 1 to 17 switchable. The network is the spec toy's (toy/scenario.py, toy/sim.py): home links of
+// 50/100 Mbps and datacenter links of 1 Gbps, the five-region latency model, a random regular graph of
+// connections with a gossipsub mesh of D = 8, an uplink shared by processor sharing over the
+// connections with something to send, and a downlink that is a fluid FIFO. As in the toy, a writer
+// hands entries to its connection's transport at once and the window (card 14) is what holds chunks
+// back. Simplification: control frames take no uplink time, but keep their place in the stream.
+function seacastAdvanced() {
+  'use strict';
+
+  const C = {
+    R: 2, R_UNCODED: 3, R_FAST: 6, FAST_UPLINK: 500e6, STRIPE_UPLINK: 1e9,
+    IWANT_WINDOW: 0.200, RETRY_SLACK: 0.005, PROMISE: 0.400, PARK_TTL: 30, GUARD_GRACE: 0.200, FAN_IN: 2,
+    RTT_REF: 0.112, TARGET: 0.020, CHUNK_BYTES: 12000, WINDOW_TIMEOUT: 0.500,
+    HEARTBEAT: 0.700, PACE_TICKS: 16, D_LAZY: 6, GOSSIP_FACTOR: 0.25, GOSSIP_RETRANSMISSION: 3, GOSSIP_WINDOWS: 3,
+    D: 8, PAYLOAD: 1 << 20, COMPRESSED: 746262, UNIT: 16384, CHECK_TIME: 0.005, OFFER_LIST: 16,
+  };
+  // Wire sizes of the gossipsub binding (toy/wire.py).
+  const FIELD = 3, TOPIC = 48, FRAME = 6, DESC = 51, WANT_INDEX = 41;
+
+  const NETS = {
+    home: { dcPct: 0, builderUp: 0 },     // every node, the builder included, at 50/100 Mbps
+    dc20: { dcPct: 20, builderUp: 0 },    // a fifth of the nodes at 1 Gbps, a home builder
+    dcb20: { dcPct: 20, builderUp: 1e9 }, // a fifth of the nodes at 1 Gbps, a 1 Gbps builder
+    bld: { dcPct: 0, builderUp: 1e9 },    // home nodes, a 1 Gbps builder
+  };
+  const HOME = { up: 50e6, down: 100e6 }, DC = { up: 1e9, down: 1e9 };
+  const REGION_W = [35, 20, 10, 25, 10];  // eu, na-east, na-west, asia, rest
+  const BASE_MS = [[8, 40, 70, 90, 110], [40, 8, 30, 80, 60], [70, 30, 8, 60, 70], [90, 80, 60, 10, 70], [110, 60, 70, 70, 15]];
+
+  // What each card's rule needs (Segmented payload diffusion, card by card: "The cards at a glance").
+  const NEEDS = { 1: [], 2: [1], 3: [1], 4: [3], 5: [3], 6: [1], 7: [1], 8: [7], 9: [7], 10: [6, 7], 11: [4, 6],
+    12: [6, 7], 13: [2, 3], 14: [7, 8], 15: [], 16: [3, 7], 17: [4] };
+  const TIERS = { 0: [], 1: [1, 2], 2: [1, 2, 3, 4, 5], 3: [1, 2, 3, 4, 5, 6],
+    4: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] };
+
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash32(a, b, c) {
+    let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c + 0x27D4EB2F, 0x165667B1);
+    h ^= h >>> 16; h = Math.imul(h, 0x7FEB352D); h ^= h >>> 15; h = Math.imul(h, 0x846CA68B); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function pc32(x) {
+    x -= (x >>> 1) & 0x55555555;
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return (Math.imul((x + (x >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24);
+  }
+
+  function Heap() { this.a = []; }
+  Heap.prototype.push = function (e) {
+    const a = this.a; let i = a.length; a.push(e);
+    while (i > 0) {
+      const p = (i - 1) >> 1, pe = a[p];
+      if (pe.t < e.t || (pe.t === e.t && pe.s < e.s)) break;
+      a[i] = pe; i = p;
+    }
+    a[i] = e;
+  };
+  Heap.prototype.pop = function () {
+    const a = this.a, top = a[0], last = a.pop(), n = a.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        if (l >= n) break;
+        const r = l + 1;
+        const c = (r < n && (a[r].t < a[l].t || (a[r].t === a[l].t && a[r].s < a[l].s))) ? r : l;
+        const ce = a[c];
+        if (last.t < ce.t || (last.t === ce.t && last.s < ce.s)) break;
+        a[i] = ce; i = c;
+      }
+      a[i] = last;
+    }
+    return top;
+  };
+
+  // Event kinds.
+  const PS_DONE = 0, ARRIVE = 1, DELIVER = 2, WRITE = 3, RETRY = 4, PROMISE_DUE = 5, ASK_PARKED = 6,
+    WIN_TIMEOUT = 7, DECODED = 8, HEARTBEAT = 9, PACE = 10, SAMPLE = 11;
+  const WAIT = { wait: true };
+
+  // Each card switches on its own, as the toy's --without does; a card whose needs are off runs
+  // without their input. Card 1 is the exception: with no chunks, only card 15 has anything to act on.
+  function cardSet(list) {
+    const on = new Array(18).fill(false);
+    for (const c of list) if (c >= 1 && c <= 17) on[c] = true;
+    if (!on[1]) for (let c = 2; c <= 17; c++) if (c !== 15) on[c] = false;
+    return on;
+  }
+
+  function simulate(opt) {
+    const on = cardSet(opt.cards || []);
+    const n = Math.max(10, opt.n | 0), seed = (opt.seed >>> 0) || 1;
+    const net = NETS[opt.net] || NETS.home;
+    const rng = makeRng(seed ^ 0x5EACA57);
+    const ri = k => Math.floor(rng() * k);
+    const frameDt = opt.frameDt || 0.02, horizon = opt.horizon || 12, tail = opt.tail == null ? 1.0 : opt.tail;
+    const deep = !!opt.deep;                   // the toy's --send-buffer 0: the transport takes every write at once
+
+    // ---- the payload (§1)
+    const seg = on[1];
+    const K = seg ? Math.ceil(C.PAYLOAD / C.UNIT) : 1;          // 64 data chunks at 1 MiB, or one message
+    const N = seg && on[6] ? 2 * K : K;                        // with the code, K parity chunks more
+    const Kneed = on[6] ? K : N;                               // without the code a node needs every chunk
+    const NW = Math.max(1, Math.ceil(N / 32));
+    const proofLen = N > 1 ? Math.ceil(Math.log2(N)) : 0;
+    const segData = Math.ceil(C.COMPRESSED / K);
+    const CHUNK = seg ? (8 + 32 + 32 + DESC + 4 + 4 + 32 * proofLen + 4 + segData) + FIELD + TOPIC + FIELD
+      : C.COMPRESSED + FIELD + TOPIC + FIELD;
+    const ID = seg ? 56 : 20;                                  // a chunk's structured id, or the Altair id
+    const HAVE_LEN = 4 + 1 + 32 + Math.ceil(N / 8);
+    const R = on[11] ? C.R : C.R_UNCODED;
+
+    const bnew = () => new Uint32Array(NW);
+    const bset = (b, i) => { b[i >>> 5] |= (1 << (i & 31)); };
+    const bclr = (b, i) => { b[i >>> 5] &= ~(1 << (i & 31)); };
+    const bhas = (b, i) => (b[i >>> 5] >>> (i & 31)) & 1;
+    const bpop = b => { let s = 0; for (let w = 0; w < NW; w++) s += pc32(b[w]); return s; };
+    const bpopOr = (a, b) => { let s = 0; for (let w = 0; w < NW; w++) s += pc32(a[w] | b[w]); return s; };
+    const bpopAndNot = (a, b) => { let s = 0; for (let w = 0; w < NW; w++) s += pc32(a[w] & ~b[w]); return s; };
+    const bempty = b => { for (let w = 0; w < NW; w++) if (b[w]) return false; return true; };
+    const ball = () => { const b = bnew(); for (let i = 0; i < N; i++) bset(b, i); return b; };
+    const ALL = ball();
+    function forBits(b, fn) {
+      for (let w = 0; w < NW; w++) {
+        let x = b[w];
+        while (x) { const t = x & -x; fn((w << 5) + 31 - Math.clz32(t)); x ^= t; }
+      }
+    }
+    function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function sample(a, k) {
+      const c = a.slice();
+      for (let i = 0; i < k; i++) { const j = i + ri(c.length - i); const t = c[i]; c[i] = c[j]; c[j] = t; }
+      c.length = k; return c;
+    }
+
+    // ---- the network (toy/scenario.py)
+    const region = new Int8Array(n);
+    for (let i = 0; i < n; i++) {
+      let r = hash32(seed, i, 0x9E01) % 100, k = 0;
+      while (r >= REGION_W[k]) { r -= REGION_W[k]; k++; }
+      region[i] = k;
+    }
+    const latency = (a, b) => {
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const f = 0.8 + 0.4 * (hash32(seed, lo, hi) % 1024) / 1024;
+      return BASE_MS[region[a]][region[b]] * f / 1000;
+    };
+    let deg = Math.min(opt.degree || 70, n - 1);
+    if ((deg & 1) && (n & 1)) deg--;
+    const adj = Array.from({ length: n }, () => new Set());
+    {
+      const half = deg >> 1;
+      for (let i = 0; i < n; i++) for (let k = 1; k <= half; k++) { const j = (i + k) % n; adj[i].add(j); adj[j].add(i); }
+      if (deg & 1) for (let i = 0; i < n / 2; i++) { const j = i + n / 2; adj[i].add(j); adj[j].add(i); }
+      const edges = [];
+      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
+      const E = edges.length, swaps = E * 6;
+      for (let s = 0; s < swaps; s++) {           // degree-preserving swaps: a near-uniform regular graph
+        const e1 = edges[ri(E)], e2 = edges[ri(E)];
+        const a = e1[0], b = e1[1];
+        let c = e2[0], d = e2[1];
+        if (rng() < 0.5) { const t = c; c = d; d = t; }
+        if (a === c || a === d || b === c || b === d || adj[a].has(d) || adj[c].has(b)) continue;
+        adj[a].delete(b); adj[b].delete(a); adj[c].delete(d); adj[d].delete(c);
+        adj[a].add(d); adj[d].add(a); adj[c].add(b); adj[b].add(c);
+        e1[0] = a; e1[1] = d; e2[0] = c; e2[1] = b;
+      }
+    }
+    const meshDeg = new Int32Array(n), inMesh = new Set();
+    {
+      const edges = [];
+      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
+      shuffle(edges);
+      const D = Math.min(C.D, deg);
+      for (const [a, b] of edges) if (meshDeg[a] < D && meshDeg[b] < D) { meshDeg[a]++; meshDeg[b]++; inMesh.add(a * n + b); }
+    }
+    const isMeshEdge = (a, b) => inMesh.has(Math.min(a, b) * n + Math.max(a, b));
+
+    const dcCount = Math.floor(net.dcPct * (n - 1) / 100);
+    const nodes = new Array(n);
+    for (let i = 0; i < n; i++) {
+      let link = HOME, dc = false;
+      if (i >= 1 && i <= dcCount) { link = DC; dc = true; }
+      if (i === 0 && net.builderUp) { link = { up: net.builderUp, down: net.builderUp }; dc = true; }
+      const up = link.up / 8;
+      nodes[i] = {
+        id: i, src: i === 0, region: region[i], dc, upBits: link.up, up, down: link.down / 8,
+        peers: new Map(), peerArr: [], mesh: [], nonMesh: [],
+        recv: bnew(), mine: bnew(), stored: bnew(), nRecv: 0, state: 0, stopPull: false, doneAt: Infinity,
+        holders: new Uint16Array(N),
+        offers: new Array(N).fill(null), askedAt: new Float64Array(N).fill(-1e9), tried: new Array(N).fill(null),
+        prom: new Array(N).fill(null), armed: new Uint8Array(N), askedParked: new Array(N).fill(null),
+        hbIn: new Int32Array(N).fill(-1000), hb: 0, paceQ: [], paceArmed: false,
+        W: Math.ceil(up * (C.RTT_REF + C.TARGET) / C.CHUNK_BYTES), inFlight: 0, waiters: [], sent: new Map(),
+        act: [], V: 0, vt: 0, ver: 0, downBusy: 0,
+        rxData: 0, rxCtrl: 0, txData: 0, txCtrl: 0, dupChunks: 0,
+        rNode: (on[17] && i !== 0 && link.up >= C.FAST_UPLINK) ? C.R_FAST : R,
+        origin: null, planned: null, secret: hash32(seed, i, 0x5EC),
+      };
+    }
+    for (let i = 0; i < n; i++) {
+      const nd = nodes[i];
+      for (const j of adj[i]) {
+        const m = isMeshEdge(i, j);
+        const ps = {
+          id: j, node: nd, mesh: m, lat: latency(i, j), back: null,
+          has: bnew(), anyHave: false, pushed: bnew(), nPushed: 0, firstPush: -1, sentTo: bnew(),
+          offered: bnew(), askQ: bnew(), parkedUntil: -1, serve: null,
+          urgent: [], normal: [], nChunks: 0, owed: null, slotHeld: false, inLine: false, kicked: false, blocked: false,
+          pendHave: null, pendIdw: null,
+          tq: [], tqh: 0, inSvc: false, F: 0, _tb: 0, _known: 0, _unp: 0,
+        };
+        nd.peers.set(j, ps); nd.peerArr.push(ps);
+        (m ? nd.mesh : nd.nonMesh).push(ps);
+      }
+    }
+    for (const nd of nodes) for (const ps of nd.peerArr) ps.back = nodes[ps.id].peers.get(nd.id);
+
+    // ---- the clock
+    const heap = new Heap();
+    let seq = 0, now = 0, events = 0;
+    const at = (t, k, a, b, c, d) => heap.push({ t, s: seq++, k, a, b, c, d });
+
+    // ---- the writer (§7.2) and the transport
+    function wake(nd, ps) { if (!ps.kicked) { ps.kicked = true; at(now, WRITE, nd, ps); } }
+    function entry(c, sol) { return { c, sol, have: null, idw: null, ihave: null, iw: null, data: 0, ctrl: 0 }; }
+    const isEmpty = e => e.c < 0 && !e.have && !e.idw && !e.ihave && !e.iw;
+    function enqUrgent(nd, ps, e) { ps.urgent.push(e); wake(nd, ps); }
+    function enqNormal(nd, ps, e) {
+      ps.normal.push(e);
+      if (e.c >= 0) ps.nChunks++;
+      if (e.iw) for (const i of e.iw) bset(ps.askQ, i);
+      wake(nd, ps);
+    }
+    const enqChunk = (nd, ps, i, sol) => enqNormal(nd, ps, entry(i, sol));
+
+    function sendHave(nd, ps) {                // [c7] always the whole bitmap, as it is now
+      const bits = nd.src ? nd.origin : nd.mine;
+      if (ps.pendHave) { ps.pendHave.have.set(bits); return; }   // HAVEs that leave together merge
+      const e = entry(-1, false); e.have = bits.slice(); ps.pendHave = e;
+      enqUrgent(nd, ps, e);
+    }
+    function sendIdw(nd, ps, i) {              // without card 7: the stock IDONTWANT, per id
+      if (ps.pendIdw) { ps.pendIdw.idw.push(i); return; }
+      const e = entry(-1, false); e.idw = [i]; ps.pendIdw = e;
+      enqUrgent(nd, ps, e);
+    }
+
+    function write(nd, ps) {
+      ps.kicked = false;
+      for (;;) {
+        if (!deep && ps.inSvc) {                 // §7.3: one entry at a time; the transport wakes us
+          if (!ps.blocked) { ps.blocked = true; if (on[14] && ps.inLine) wakeFront(nd); }   // write_waits
+          return;
+        }
+        const e = nextToSend(nd, ps);
+        if (e === null || e === WAIT) return;
+        transmit(nd, ps, e);
+      }
+    }
+    function nextToSend(nd, ps) {
+      for (;;) {
+        if (ps.urgent.length) {
+          const e = ps.urgent.shift();
+          if (e === ps.pendHave) ps.pendHave = null;
+          if (e === ps.pendIdw) ps.pendIdw = null;
+          return withOwed(nd, ps, e);
+        }
+        if (!ps.normal.length) {
+          if (ps.owed) { const out = withOwed(nd, ps, entry(-1, false)); if (out) return out; }
+          if (on[14]) releaseUnusedSlot(nd, ps);
+          return null;
+        }
+        if (on[14] && ps.nChunks > 0 && !ps.slotHeld) {
+          if (!acquireSlot(nd, ps)) return WAIT;       // [c14] in line, first come first served
+          ps.slotHeld = true;
+          continue;
+        }
+        const idx = on[9] ? rarest(nd, ps) : 0;        // [c9]
+        const e = idx === 0 ? ps.normal.shift() : ps.normal.splice(idx, 1)[0];
+        if (e.c >= 0) ps.nChunks--;
+        const out = filterEntry(nd, ps, e);            // [c8, c12], and stale asks
+        if (on[14] && !(out && out.c >= 0)) releaseUnusedSlot(nd, ps);
+        if (out) {
+          if (on[14] && out.c >= 0) { trackInFlight(nd, ps, out.c); ps.slotHeld = false; }
+          return withOwed(nd, ps, out);
+        }
+      }
+    }
+    function filterEntry(nd, ps, e) {
+      if (e.c >= 0) {
+        const i = e.c;
+        if (on[8] && bhas(ps.has, i)) e.c = -1;                                   // [c8] a duplicate by now
+        else if (on[12] && !e.sol && bpop(ps.has) + C.FAN_IN * bpopAndNot(ps.sentTo, ps.has) >= K) {
+          e.c = -1; unpush(nd, ps, i);                                            // [c12] offered instead
+        } else bset(ps.sentTo, i);
+      }
+      if (e.iw) {
+        const keep = [];
+        for (const i of e.iw) { bclr(ps.askQ, i); if (!bhas(nd.mine, i) && !nd.stopPull) keep.push(i); }
+        e.iw = keep.length ? keep : null;
+        if (e.iw && on[5]) {
+          for (const i of e.iw) {                                                 // [c5] the promise starts here
+            let m = nd.prom[i]; if (!m) m = nd.prom[i] = new Map();
+            if (!m.has(ps)) { m.set(ps, now); at(now + C.PROMISE, PROMISE_DUE, nd, i, ps, now); }
+          }
+        }
+      }
+      return isEmpty(e) ? null : e;
+    }
+    function withOwed(nd, ps, e) {
+      if (ps.owed) {
+        const b = ps.owed; ps.owed = null;
+        for (let w = 0; w < NW; w++) b[w] &= ~ps.pushed[w] & ~ps.has[w];
+        if (e.c >= 0) bclr(b, e.c);
+        if (!bempty(b)) { if (e.ihave) for (let w = 0; w < NW; w++) e.ihave[w] |= b[w]; else e.ihave = b; }
+      }
+      return isEmpty(e) ? null : e;
+    }
+    function rarest(nd, ps) {
+      const q = ps.normal; let best = 1e9, bi = 0;
+      for (let k = 0; k < q.length; k++) {
+        const e = q[k];
+        if (e.c < 0) break;                            // never overtake a control-only entry
+        const h = nd.holders[e.c];
+        if (h < best) { best = h; bi = k; }
+      }
+      return bi;
+    }
+    function unpush(nd, ps, i) {
+      if (bhas(ps.pushed, i)) { bclr(ps.pushed, i); if (--ps.nPushed === 0) ps.firstPush = -1; }
+      if (ps.mesh) owe(nd, ps, i);
+    }
+    function owe(nd, ps, i) { if (!ps.owed) ps.owed = bnew(); bset(ps.owed, i); wake(nd, ps); }
+    function notePush(ps, i) {
+      if (bhas(ps.pushed, i)) return;
+      if (ps.nPushed === 0) ps.firstPush = now;
+      bset(ps.pushed, i); ps.nPushed++;
+    }
+
+    function ctrlBytes(e) {
+      let b = 0;
+      if (e.have) b += FIELD + FIELD + HAVE_LEN;
+      if (e.idw) b += FIELD + e.idw.length * (FIELD + ID);
+      if (e.ihave) b += FIELD + FIELD + TOPIC + (on[7] ? FIELD + HAVE_LEN : bpop(e.ihave) * (FIELD + ID));
+      if (e.iw) b += FIELD + e.iw.length * (FIELD + (on[7] ? WANT_INDEX : ID));
+      return b + FRAME;
+    }
+    function transmit(nd, ps, e) {
+      e.data = e.c >= 0 ? CHUNK : 0;
+      e.ctrl = ctrlBytes(e);
+      nd.txData += e.data; nd.txCtrl += e.ctrl;
+      ps.tq.push(e);
+      if (!ps.inSvc) pump(nd, ps, true);
+    }
+    function pump(nd, ps, resched) {
+      while (ps.tqh < ps.tq.length) {
+        const e = ps.tq[ps.tqh];
+        if (e.data === 0) { ps.tqh++; depart(nd, ps, e); continue; }   // control: no uplink time, in order
+        psAdvance(nd);
+        ps.F = nd.V + e.data + e.ctrl; ps.inSvc = true; nd.act.push(ps);
+        if (resched) psReschedule(nd);
+        return;
+      }
+      ps.tq.length = 0; ps.tqh = 0;
+    }
+    function psAdvance(nd) {
+      const k = nd.act.length;
+      if (k) nd.V += (now - nd.vt) * nd.up / k;
+      nd.vt = now;
+    }
+    function psReschedule(nd) {
+      nd.ver++;
+      if (!nd.act.length) return;
+      let mf = Infinity;
+      for (const ps of nd.act) if (ps.F < mf) mf = ps.F;
+      at(now + Math.max(0, (mf - nd.V) * nd.act.length / nd.up), PS_DONE, nd, nd.ver);
+    }
+    function psDone(nd, ver) {
+      if (ver !== nd.ver) return;
+      psAdvance(nd);
+      let mf = Infinity;
+      for (const ps of nd.act) if (ps.F < mf) mf = ps.F;
+      if (nd.V < mf) nd.V = mf;
+      const tol = 1e-9 * nd.V + 1e-6, done = [];
+      for (let k = nd.act.length - 1; k >= 0; k--) {
+        const ps = nd.act[k];
+        if (ps.F <= nd.V + tol) { nd.act[k] = nd.act[nd.act.length - 1]; nd.act.pop(); done.push(ps); }
+      }
+      for (const ps of done) {
+        const e = ps.tq[ps.tqh++]; ps.inSvc = false; depart(nd, ps, e); pump(nd, ps, false);
+        if (ps.blocked && !ps.inSvc) { ps.blocked = false; wake(nd, ps); }   // the write completed
+      }
+      psReschedule(nd);
+    }
+    function depart(nd, ps, e) { at(now + ps.lat, ARRIVE, nodes[ps.id], ps.back, e); }
+    function arrive(dst, ps, e) {
+      const s = (e.data + e.ctrl) / dst.down;
+      dst.downBusy = Math.max(dst.downBusy, now - s) + s;
+      if (dst.downBusy <= now) deliver(dst, ps, e); else at(dst.downBusy, DELIVER, dst, ps, e);
+    }
+    function deliver(nd, ps, e) {
+      nd.rxData += e.data; nd.rxCtrl += e.ctrl;
+      if (e.c >= 0) onChunk(nd, ps, e.c);                                     // §4.1's order
+      const asks = e.ihave ? onIhave(nd, ps, e.ihave) : null;
+      const answers = e.iw ? onIwant(nd, ps, e.iw) : null;
+      if (e.have) onHave(nd, ps, e.have);
+      if (e.idw) for (const i of e.idw) onHeld(nd, ps, i);
+      respond(nd, ps, asks, answers);
+    }
+    function respond(nd, ps, asks, answers) {
+      const ask = asks && asks.length ? asks : null;
+      if (!answers || !answers.length) {
+        if (ask) { const e = entry(-1, false); e.iw = ask; enqNormal(nd, ps, e); }
+        return;
+      }
+      for (let k = 0; k < answers.length; k++) {
+        const e = entry(answers[k], true);
+        if (k === 0 && ask) e.iw = ask;                                         // the control rides on the first answer
+        enqNormal(nd, ps, e);
+      }
+    }
+
+    // ---- the window (§7.1, card 14)
+    function front(nd) {                       // the first in line whose writer can write
+      for (const q of nd.waiters) if (!q.blocked) return q;
+      return null;
+    }
+    function wakeFront(nd) { if (nd.inFlight >= nd.W) return; const q = front(nd); if (q) wake(nd, q); }
+    function leaveLine(nd, ps) { const k = nd.waiters.indexOf(ps); if (k >= 0) nd.waiters.splice(k, 1); ps.inLine = false; }
+    function acquireSlot(nd, ps) {
+      const f = front(nd);
+      if (nd.inFlight < nd.W && (f === null || f === ps)) {
+        if (ps.inLine) leaveLine(nd, ps);
+        nd.inFlight++;
+        wakeFront(nd);
+        return true;
+      }
+      if (!ps.inLine) { nd.waiters.push(ps); ps.inLine = true; }
+      return false;
+    }
+    function releaseUnusedSlot(nd, ps) {
+      if (ps.inLine) { leaveLine(nd, ps); wakeFront(nd); }
+      if (ps.slotHeld) { ps.slotHeld = false; freeSlot(nd); }
+    }
+    function trackInFlight(nd, ps, i) {
+      const key = ps.id * N + i;
+      if (nd.sent.has(key)) { freeSlot(nd); return; }       // a second copy still in flight: back at once
+      nd.sent.set(key, now);
+      at(now + C.WINDOW_TIMEOUT, WIN_TIMEOUT, nd, key, now);
+    }
+    function windowRelease(nd, ps, i) {
+      const key = ps.id * N + i;
+      if (nd.sent.has(key)) { nd.sent.delete(key); freeSlot(nd); }
+    }
+    function winTimeout(nd, key, t0) {
+      if (nd.sent.get(key) !== t0) return;
+      nd.sent.delete(key); freeSlot(nd);
+      if (nd.src) originAcked(nd, key % N);
+    }
+    function freeSlot(nd) { nd.inFlight--; wakeFront(nd); }
+
+    // ---- receiving (§4)
+    let doneCount = 0, lastDone = 0;
+    function onChunk(nd, ps, i) {
+      if (nd.src) { nd.dupChunks++; if (on[14]) sendHave(nd, ps); return; }
+      if (bhas(nd.recv, i)) { nd.dupChunks++; if (on[14]) sendHave(nd, ps); return; }   // [c14] acked too
+      bset(nd.recv, i); bset(nd.stored, i); nd.nRecv++;
+      if (on[5]) closePromises(nd, i);                                            // [c5] it arrived, from anyone
+      const claim = !bhas(nd.mine, i);
+      if (claim) bset(nd.mine, i);
+      if (on[7]) {
+        if (claim) { for (const q of nd.mesh) sendHave(nd, q); if (on[14] && !ps.mesh) sendHave(nd, ps); }
+        else if (on[14]) sendHave(nd, ps);                                         // [c14] the sender's ack
+      } else for (const q of nd.mesh) sendIdw(nd, q, i);                           // stock IDONTWANT
+      forward(nd, i, ps);
+      if (nd.state === 0 && nd.nRecv >= Kneed) complete(nd);
+    }
+    function complete(nd) {
+      nd.state = 1; nd.doneAt = now; doneCount++; lastDone = now;
+      if (on[6]) nd.stopPull = true;                                              // [c6] stop-pull
+      if (on[10]) {                                                               // [c10] the decode claim, at K
+        nd.mine.set(ALL);
+        for (const q of nd.mesh) sendHave(nd, q);
+        if (on[5]) nd.prom.fill(null);
+      }
+      if (N > Kneed) at(now + C.CHECK_TIME, DECODED, nd); else nd.state = 2;
+    }
+    function decoded(nd) {                                                        // level 2 passed
+      if (nd.state !== 1) return;
+      const rebuilt = bnew();
+      for (let w = 0; w < NW; w++) rebuilt[w] = ALL[w] & ~nd.recv[w];
+      for (let w = 0; w < NW; w++) nd.stored[w] |= rebuilt[w];
+      nd.state = 2;
+      if (on[10]) pushRebuilt(nd, rebuilt);
+    }
+    function pushRebuilt(nd, rebuilt) {                                           // [c10] repair
+      for (const q of shuffle(nd.mesh.slice())) {
+        const known = bnew();
+        for (let w = 0; w < NW; w++) known[w] = q.has[w] | q.pushed[w];
+        const short = K - bpop(known);
+        if (short <= 0) continue;
+        const lacks = [];
+        forBits(rebuilt, i => { if (!bhas(known, i)) lacks.push(i); });
+        shuffle(lacks);
+        for (let k = 0; k < Math.min(short, lacks.length); k++) { enqChunk(nd, q, lacks[k], false); notePush(q, lacks[k]); }
+      }
+    }
+    function onHave(nd, ps, bits) {                                               // §4.3
+      ps.anyHave = true;
+      for (let w = 0; w < NW; w++) {
+        let x = bits[w] & ~ps.has[w];
+        if (!x) continue;
+        ps.has[w] |= x;
+        while (x) { const t = x & -x; newlyHeld(nd, ps, (w << 5) + 31 - Math.clz32(t)); x ^= t; }
+      }
+    }
+    function onHeld(nd, ps, i) {
+      ps.anyHave = true;
+      if (!bhas(ps.has, i)) { bset(ps.has, i); newlyHeld(nd, ps, i); }
+    }
+    function newlyHeld(nd, ps, i) {
+      nd.holders[i]++;                                                            // [c9]
+      if (on[14]) windowRelease(nd, ps, i);                                       // [c14]
+      if (nd.src) originAcked(nd, i);                                             // [c3]
+    }
+    function onIhave(nd, ps, bits) {                                              // §4.4
+      const cand = [];
+      forBits(bits, i => {
+        if (bhas(nd.mine, i)) return;
+        if (on[5]) addOffer(nd, ps, i);
+        if (nd.stopPull) return;
+        if (on[5]) {
+          if (now < ps.parkedUntil) { lastResort(nd, i); return; }
+          if (outstanding(nd, ps, i)) return;
+        } else if (bhas(ps.askQ, i)) return;
+        cand.push(i);
+      });
+      if (!cand.length) return null;
+      shuffle(cand);
+      if (!on[5]) return cand;                       // stock: every announcer is asked
+      const asks = [];
+      for (const i of cand) if (mayAsk(nd, i, ps)) asks.push(i);
+      return asks;
+    }
+    function onIwant(nd, ps, list) {                                              // §4.5
+      const ans = [];
+      for (const i of list) {
+        if (bhas(ps.has, i) || !bhas(nd.stored, i)) continue;
+        if (!ps.serve) ps.serve = new Uint8Array(N);
+        if (++ps.serve[i] > C.GOSSIP_RETRANSMISSION) continue;
+        if (ans.indexOf(i) < 0) ans.push(i);
+      }
+      return ans;
+    }
+
+    // ---- asking (§6.1, card 5)
+    function addOffer(nd, ps, i) {
+      bset(ps.offered, i);
+      let o = nd.offers[i];
+      if (!o) o = nd.offers[i] = [];
+      if (o.length < C.OFFER_LIST && o.indexOf(ps) < 0) o.push(ps);
+    }
+    function announcers(nd, i) {
+      const o = nd.offers[i] || [];
+      if (o.length < C.OFFER_LIST) return o;
+      const extra = nd.peerArr.filter(q => bhas(q.offered, i) && o.indexOf(q) < 0);
+      extra.sort((a, b) => (hash32(nd.secret, i, b.id) - hash32(nd.secret, i, a.id)) || (b.id - a.id));
+      return o.concat(extra);
+    }
+    const parked = ps => now < ps.parkedUntil;
+    function outstanding(nd, ps, i) { const m = nd.prom[i]; return (m && m.has(ps)) || bhas(ps.askQ, i) === 1; }
+    function mayAsk(nd, i, ps) {
+      if (now - nd.askedAt[i] < C.IWANT_WINDOW) return false;
+      nd.askedAt[i] = now;
+      let t = nd.tried[i]; if (!t) t = nd.tried[i] = new Map();
+      t.set(ps, now);
+      at(now + C.IWANT_WINDOW + C.RETRY_SLACK, RETRY, nd, i);
+      return true;
+    }
+    function pickAnnouncer(nd, free, i) {
+      const t = nd.tried[i];
+      for (const q of free) if (!t || !t.has(q)) return q;
+      let best = free[0];
+      for (const q of free) if (t.get(q) < t.get(best)) best = q;
+      return best;
+    }
+    function ask(nd, q, i) { const e = entry(-1, false); e.iw = [i]; enqNormal(nd, q, e); }
+    function retryOffer(nd, i) {
+      if (bhas(nd.mine, i) || nd.stopPull) return;
+      if (now - nd.askedAt[i] < C.IWANT_WINDOW) return;
+      const cands = announcers(nd, i).filter(q => !parked(q));
+      if (!cands.length) { lastResort(nd, i); return; }
+      const free = cands.filter(q => !outstanding(nd, q, i));
+      if (!free.length) { at(now + C.IWANT_WINDOW + C.RETRY_SLACK, RETRY, nd, i); return; }
+      const pick = pickAnnouncer(nd, free, i);
+      if (mayAsk(nd, i, pick)) ask(nd, pick, i);
+    }
+    function promiseDue(nd, i, ps, t0) {
+      const m = nd.prom[i];
+      if (!m || m.get(ps) !== t0) return;
+      m.delete(ps);
+      ps.parkedUntil = now + C.PARK_TTL;                // one broken promise parks it, for this group
+    }
+    function closePromises(nd, i) {
+      nd.prom[i] = null; nd.offers[i] = null; nd.tried[i] = null; nd.askedAt[i] = -1e9; nd.askedParked[i] = null;
+      for (const q of nd.peerArr) bclr(q.offered, i);
+    }
+    function lastResort(nd, i) {
+      const done = nd.askedParked[i] || (nd.askedParked[i] = new Set());
+      const untied = announcers(nd, i);
+      if (nd.armed[i] || untied.some(q => !parked(q))) return;
+      if (untied.every(q => done.has(q))) return;
+      nd.armed[i] = 1;
+      at(now + C.PROMISE * Math.pow(2, done.size), ASK_PARKED, nd, i);
+    }
+    function askParked(nd, i) {
+      nd.armed[i] = 0;
+      if (bhas(nd.mine, i) || nd.stopPull) return;
+      if (now - nd.askedAt[i] < C.IWANT_WINDOW) return;
+      const done = nd.askedParked[i] || (nd.askedParked[i] = new Set());
+      const untied = announcers(nd, i);
+      let cands = untied.filter(q => !parked(q));
+      if (!cands.length) { cands = untied.filter(q => !done.has(q)); if (!cands.length) return; }
+      const free = cands.filter(q => !outstanding(nd, q, i));
+      if (!free.length) { nd.armed[i] = 1; at(now + C.IWANT_WINDOW + C.RETRY_SLACK, ASK_PARKED, nd, i); return; }
+      const pick = pickAnnouncer(nd, free, i);
+      if (mayAsk(nd, i, pick)) { ask(nd, pick, i); if (parked(pick)) done.add(pick); }
+    }
+
+    // ---- forwarding and whom to push to (§5.2, §5.3)
+    function forward(nd, i, from) {
+      let holding = 0;
+      const cands = [];
+      for (const q of nd.mesh) { if (bhas(q.has, i)) holding++; else if (q !== from) cands.push(q); }
+      const budget = on[3] ? (on[4] ? Math.max(0, nd.rNode - holding) : nd.rNode) : cands.length;
+      const targets = choosePush(nd, i, cands, budget, false);
+      for (const q of targets) { enqChunk(nd, q, i, false); notePush(q, i); }
+      if (on[3]) for (const q of cands) if (targets.indexOf(q) < 0) announce(nd, q, i);
+      nd.hbIn[i] = nd.hb;                                // the message cache, for heartbeat gossip
+    }
+    function guardFails(nd, q) {
+      return q.nPushed >= nd.rNode && q.firstPush >= 0 && now - q.firstPush > C.GUARD_GRACE && !q.anyHave;
+    }
+    function choosePush(nd, i, cands, budget, atSource) {
+      if (budget <= 0 || !cands.length) return [];
+      if (budget >= cands.length && !atSource) return cands;
+      for (const q of cands) q._tb = hash32(seed, i, q.id);
+      let order = cands.slice().sort((a, b) => (b._tb - a._tb) || (b.id - a.id));     // the tie-break
+      if (on[16]) {                                                                   // [c16]
+        for (const q of order) { q._known = bpopOr(q.has, q.pushed); q._unp = guardFails(nd, q) ? 1 : 0; }
+        order.sort((a, b) => (a._unp - b._unp) || (a._known - b._known));
+        if (!atSource) {
+          const ok = order.filter(q => !q._unp);
+          if (ok.length) {
+            const med = ok[(ok.length - 1) >> 1]._known;
+            const pool = ok.filter(q => q._known <= med);
+            const drawn = sample(pool, Math.min(budget, pool.length));
+            order = drawn.concat(order.filter(q => drawn.indexOf(q) < 0));
+          }
+        }
+      }
+      return order.length > budget ? order.slice(0, budget) : order;
+    }
+    function announce(nd, q, i) { const b = bnew(); bset(b, i); announceBits(nd, q, b); }
+    function announceBits(nd, q, bits) {                 // [c3, c7] minus what we pushed it and what it holds
+      const b = bnew(); let any = 0;
+      for (let w = 0; w < NW; w++) { b[w] = bits[w] & ~q.pushed[w] & ~q.has[w]; any |= b[w]; }
+      if (!any) return;
+      const tail = q.normal.length ? q.normal[q.normal.length - 1] : null;
+      if (tail && tail.c < 0 && tail.ihave && !tail.iw) { for (let w = 0; w < NW; w++) tail.ihave[w] |= b[w]; return; }
+      const e = entry(-1, false); e.ihave = b;
+      enqNormal(nd, q, e);
+    }
+
+    // ---- the source (§5.1)
+    function originAcked(src, i) {                       // [c3] announced to the rest of the mesh at its ack
+      if (bhas(src.origin, i)) return;
+      bset(src.origin, i);
+      if (on[7]) for (const q of src.mesh) sendHave(src, q);
+      if (on[3]) { const pl = src.planned[i]; for (const q of src.mesh) if (pl.indexOf(q) < 0) announce(src, q, i); }
+    }
+    function publish(src) {
+      src.stored.set(ALL); src.mine.set(ALL); src.recv.set(ALL);
+      src.state = 2; src.stopPull = true; src.doneAt = 0; src.nRecv = N;
+      src.hbIn.fill(src.hb);
+      src.origin = bnew(); src.planned = new Array(N);
+      const stripe = on[13] && (opt.stripeAlways || src.upBits >= C.STRIPE_UPLINK);   // [c13]
+      const pool = stripe ? src.peerArr : src.mesh;
+      const budget = on[3] ? R : pool.length;                                    // without card 3, every mesh peer
+      const plan = [];
+      for (let i = 0; i < N; i++) {
+        const t = choosePush(src, i, pool.filter(q => !bhas(q.has, i)), budget, true);
+        for (const q of t) notePush(q, i);
+        plan.push(t); src.planned[i] = t;
+      }
+      const led = new Set();
+      const send = (q, i) => {
+        if (on[7] && !led.has(q)) {                    // a peer's first chunk follows a HAVE naming it
+          led.add(q);
+          const e = entry(-1, false); e.have = src.origin.slice(); bset(e.have, i);
+          enqUrgent(src, q, e);
+        }
+        enqChunk(src, q, i, false);
+      };
+      if (on[2]) { for (let c = 0; c < budget; c++) for (let i = 0; i < N; i++) if (c < plan[i].length) send(plan[i][c], i); }  // [c2]
+      else for (let i = 0; i < N; i++) for (const q of plan[i]) send(q, i);
+    }
+
+    // ---- heartbeat gossip (§6.4, card 15)
+    function heartbeat(nd) {
+      const ids = bnew(); let any = 0;
+      const lo = nd.hb - (C.GOSSIP_WINDOWS - 1);
+      for (let i = 0; i < N; i++) if (nd.hbIn[i] >= lo) { bset(ids, i); any = 1; }
+      nd.hb++;
+      if (any && nd.nonMesh.length) {
+        const el = nd.nonMesh;
+        const cnt = Math.min(el.length, Math.max(C.D_LAZY, Math.floor(C.GOSSIP_FACTOR * el.length)));
+        for (const q of sample(el, cnt)) {
+          if (on[15]) nd.paceQ.push([q, ids, now]);
+          else announceBits(nd, q, ids);
+        }
+        if (on[15] && nd.paceQ.length && !nd.paceArmed) { nd.paceArmed = true; at(now + C.HEARTBEAT / C.PACE_TICKS, PACE, nd); }
+      }
+      at(now + C.HEARTBEAT, HEARTBEAT, nd);
+    }
+    function pace(nd) {
+      while (nd.paceQ.length) {
+        const job = nd.paceQ.shift();
+        if (now - job[2] >= C.HEARTBEAT) continue;
+        announceBits(nd, job[0], job[1]);
+        break;                                         // one peer per tick
+      }
+      if (nd.paceQ.length) at(now + C.HEARTBEAT / C.PACE_TICKS, PACE, nd); else nd.paceArmed = false;
+    }
+
+    // ---- run
+    const frames = [];
+    const prog = new Uint8Array(n);
+    function sampleFrame() {
+      for (let i = 0; i < n; i++) {
+        const nd = nodes[i];
+        prog[i] = nd.doneAt <= now ? 255 : Math.min(254, Math.round(254 * nd.nRecv / Kneed));
+      }
+      frames.push(prog.slice());
+    }
+    for (const nd of nodes) at(rng() * C.HEARTBEAT, HEARTBEAT, nd);
+    publish(nodes[0]);
+    if (opt.record) at(0, SAMPLE);
+    let endAt = Infinity, recordDone = false;
+    while (heap.a.length) {
+      const ev = heap.pop();
+      if (ev.t > horizon || ev.t > endAt) break;
+      now = ev.t; events++;
+      switch (ev.k) {
+        case PS_DONE: psDone(ev.a, ev.b); break;
+        case ARRIVE: arrive(ev.a, ev.b, ev.c); break;
+        case DELIVER: deliver(ev.a, ev.b, ev.c); break;
+        case WRITE: write(ev.a, ev.b); break;
+        case RETRY: retryOffer(ev.a, ev.b); break;
+        case PROMISE_DUE: promiseDue(ev.a, ev.b, ev.c, ev.d); break;
+        case ASK_PARKED: askParked(ev.a, ev.b); break;
+        case WIN_TIMEOUT: winTimeout(ev.a, ev.b, ev.c); break;
+        case DECODED: decoded(ev.a); break;
+        case HEARTBEAT: heartbeat(ev.a); break;
+        case PACE: pace(ev.a); break;
+        case SAMPLE:
+          sampleFrame();
+          if (doneCount < n - 1) at(now + frameDt, SAMPLE);
+          else if (!recordDone) { recordDone = true; }
+          break;
+      }
+      if (doneCount === n - 1 && endAt === Infinity) endAt = now + tail;
+    }
+    const tEnd = Math.min(now, horizon);
+    if (opt.record && (!frames.length || doneCount < n - 1)) sampleFrame();
+
+    // ---- results
+    const times = [];
+    let rx = 0, rxData = 0, rxCtrl = 0, dup = 0;
+    for (const nd of nodes) {
+      if (nd.src) continue;
+      times.push(nd.doneAt);
+      rxData += nd.rxData; rxCtrl += nd.rxCtrl; dup += nd.dupChunks;
+    }
+    rx = rxData + rxCtrl;
+    times.sort((a, b) => a - b);
+    const m = times.length;
+    const rank = q => times[Math.max(0, Math.ceil(q * m) - 1)];
+    const src = nodes[0];
+    return {
+      cards: on.map((v, i) => (v ? i : 0)).filter(Boolean), n, net: opt.net, seed, K, N, chunkBytes: CHUNK,
+      p50: rank(0.5), p90: rank(0.9), p99: rank(0.99), max: times[m - 1], missing: times.filter(t => t === Infinity).length,
+      copies: rx / m / C.COMPRESSED, dataCopies: rxData / m / C.COMPRESSED, ctrlCopies: rxCtrl / m / C.COMPRESSED,
+      sourceUp: (src.txData + src.txCtrl) / C.COMPRESSED, dupPerNode: dup / m,
+      events, tEnd, frameDt,
+      doneAt: nodes.map(nd => nd.doneAt),
+      nodes: nodes.map(nd => ({ region: nd.region, dc: nd.dc, src: nd.src, mesh: nd.mesh.map(q => q.id) })),
+      frames: opt.record ? frames : null,
+    };
+  }
+
+  return { simulate, C, NEEDS, TIERS, NETS, cardSet };
+}
+(function () {
+  'use strict';
+  var API = seacastAdvanced();
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $('adv');
+  var CARDS = {
+    1: ['Segmentation', 'The builder cuts the payload into chunks committed in its bid, and a node forwards each chunk as soon as its proof checks.'],
+    2: ['Batch publishing', 'The builder queues a first copy of every chunk before a second copy of any.'],
+    3: ['Announce instead of push', 'Push each chunk to a few mesh peers, announce it to the rest, and let them ask.'],
+    4: ['The phase', 'The push budget shrinks with every mesh peer already known to hold the chunk.'],
+    5: ['Disciplined pulls', 'Ask one announcer at a time, move on after 200 ms, and park a peer that breaks its promise.'],
+    6: ['The erasure code, and stop-pull', 'Compress, then add as many parity chunks: any half of them rebuilds the payload, and asking stops there.'],
+    7: ['HAVE bitmaps', 'One bitmap per payload says which chunks a node holds, in place of one message per chunk.'],
+    8: ['Cancel at dispatch', 'Drop a queued chunk if the peer has meanwhile said it holds it.'],
+    9: ['Rarest at pop', 'Send first the queued chunk that the fewest neighbours hold.'],
+    10: ['Decode claim', 'At K chunks, claim them all; once decoded, push rebuilt chunks to mesh peers still short.'],
+    11: ['A push budget of two', 'With the code, push each chunk to 2 peers instead of 3.'],
+    12: ['Projection', 'Skip a push to a peer projected to reach K chunks without it.'],
+    13: ['Striped publishing', 'A 1 Gbps builder deals its first copies over all its connections, not only its mesh.'],
+    14: ['The static window', 'Cap the chunks a node has in flight at what its uplink sends in about a round trip.'],
+    15: ['Paced gossip', 'Release the heartbeat announcements one peer per tick instead of all at once.'],
+    16: ['Furthest behind first', 'Push to the mesh peers holding the fewest chunks, and demote peers that never report.'],
+    17: ['Push degree by uplink', 'Nodes on 500 Mbps or more push each chunk to 6 peers instead of 2.']
+  };
+  var GROUPS = [['Tier 1: pipelining', [1, 2]], ['Tier 2: push and pull', [3, 4, 5]], ['Tier 3: the code', [6]],
+    ['Tier 4: what a node knows about its neighbours', [7, 8, 9, 10, 11, 12]], ['Tier 4: the source', [13, 14, 15]],
+    ['Tier 4: aiming the pushes', [16, 17]]];
+  var NETS = [['home', 'All home'], ['dcb20', 'Mixed, datacenter builder'], ['dc20', 'Mixed, home builder'], ['bld', 'All home, datacenter builder']];
+  var NET_NOTE = {
+    home: 'Every node, the builder included, on a home link: 50 Mbps up and 100 down.',
+    dcb20: 'A fifth of the nodes and the builder in datacenters at 1 Gbps, the rest at home.',
+    dc20: 'A fifth of the nodes in datacenters at 1 Gbps, the builder and the rest at home.',
+    bld: 'Every node at home except the builder, which is in a datacenter at 1 Gbps.'
+  };
+  var REGIONS = [['Europe', 0.52], ['NA east', 0.28], ['NA west', 0.11], ['Asia', 0.81], ['Elsewhere', 0.66]];   // name, x
+  var degreeOf = function (n) { return Math.min(70, Math.round(0.35 * n)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var st = { net: 'home', n: 200, seed: 7, cards: new Set(API.TIERS[4]), speed: 0.25, cmp0: false };
+
+  // ---- the simulator runs in a worker, or here if a worker cannot start
+  function pack(r) {
+    var f = r.frames, b = null;
+    if (f) { b = new Uint8Array(f.length * r.n); for (var k = 0; k < f.length; k++) b.set(f[k], k * r.n); }
+    r.frames = null; r.frameBuf = b; r.frameCount = f ? f.length : 0;
+    return r;
+  }
+  var worker = null, waiting = new Map(), reqId = 1;
+  try {
+    var src = 'var API=(' + seacastAdvanced.toString() + ')();var pack=' + pack.toString() + ';' +
+      'onmessage=function(m){var r=pack(API.simulate(m.data.opt));postMessage({id:m.data.id,r:r},r.frameBuf?[r.frameBuf.buffer]:[]);};';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = function (m) { var w = waiting.get(m.data.id); if (w) { waiting.delete(m.data.id); w.resolve(m.data.r); } };
+    worker.onerror = function () { worker = null; waiting.forEach(function (w) { w.fallback(); }); waiting.clear(); };
+  } catch (e) { worker = null; }
+  function simulate(opt) {
+    return new Promise(function (resolve) {
+      var fallback = function () { setTimeout(function () { resolve(pack(API.simulate(opt))); }, 30); };
+      if (!worker) { fallback(); return; }
+      var id = reqId++;
+      waiting.set(id, { resolve: resolve, fallback: fallback });
+      worker.postMessage({ id: id, opt: opt });
+    });
+  }
+  var cache = new Map(), inflight = new Map();
+  var netKey = function () { return st.net + '|' + st.n + '|' + st.seed; };
+  function effective(cards) {          // with card 1 off only card 15 still acts
+    var a = Array.from(cards).sort(function (x, y) { return x - y; });
+    return a.indexOf(1) < 0 ? a.filter(function (c) { return c === 15; }) : a;
+  }
+  function get(cards, record) {
+    var base = netKey() + '|' + effective(cards).join('.'), kr = base + '|r', kp = base + '|p';
+    if (cache.has(kr)) return Promise.resolve(cache.get(kr));
+    if (!record && cache.has(kp)) return Promise.resolve(cache.get(kp));
+    if (inflight.has(kr)) return inflight.get(kr);
+    if (!record && inflight.has(kp)) return inflight.get(kp);
+    var k = record ? kr : kp;
+    var p = simulate({ n: st.n, degree: degreeOf(st.n), net: st.net, seed: st.seed, cards: effective(cards), record: record, frameDt: 0.005 })
+      .then(function (r) {
+        cache.set(k, r); inflight.delete(k);
+        while (cache.size > 30) cache.delete(cache.keys().next().value);
+        return r;
+      });
+    inflight.set(k, p);
+    return p;
+  }
+
+  // ---- formatting
+  function fmtT(v) {
+    if (!isFinite(v)) return 'never';
+    return v < 1 ? Math.round(v * 1000) + ' ms' : (v < 10 ? v.toFixed(2) : v.toFixed(1)) + ' s';
+  }
+  var fmtX = function (v) { return v.toFixed(v < 10 ? 2 : 1) + '×'; };
+  function sameSet(set, arr) { if (set.size !== arr.length) return false; for (var i = 0; i < arr.length; i++) if (!set.has(arr[i])) return false; return true; }
+  function ranges(a) {
+    var out = [], i = 0;
+    while (i < a.length) {
+      var j = i;
+      while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++;
+      out.push(j - i >= 2 ? a[i] + '-' + a[j] : (j > i ? a[i] + ', ' + a[j] : String(a[i])));
+      i = j + 1;
+    }
+    return out.join(', ');
+  }
+  function describe(set) {
+    if (!set.has(1)) return set.has(15) ? 'card 0 with paced gossip' : 'card 0, the whole message';
+    var off = [];
+    for (var c = 1; c <= 17; c++) if (!set.has(c)) off.push(c);
+    if (!off.length) return 'every card';
+    for (var t = 1; t <= 3; t++) if (sameSet(set, API.TIERS[t])) return 'tier ' + t;
+    if (off.length <= 6) return 'without ' + (off.length === 1 ? 'card ' : 'cards ') + ranges(off);
+    return 'cards ' + ranges(Array.from(set).sort(function (x, y) { return x - y; }));
+  }
+
+  // ---- the controls
+  var netSel = $('aNet');
+  NETS.forEach(function (o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; netSel.appendChild(e); });
+  var boxes = {}, needEls = {}, rows = {};
+  GROUPS.forEach(function (g) {
+    var div = document.createElement('div'); div.className = 'adv-group';
+    var h = document.createElement('h4'); h.textContent = g[0]; div.appendChild(h);
+    g[1].forEach(function (c) {
+      var lab = document.createElement('label'); lab.className = 'adv-card';
+      var box = document.createElement('input'); box.type = 'checkbox'; box.dataset.card = c;
+      var num = document.createElement('span'); num.className = 'adv-card-n'; num.textContent = c;
+      var txt = document.createElement('span'); txt.className = 'adv-card-t';
+      var nm = document.createElement('span'); nm.className = 'adv-card-name'; nm.textContent = CARDS[c][0];
+      var rule = document.createElement('span'); rule.className = 'adv-card-rule'; rule.textContent = CARDS[c][1];
+      var need = document.createElement('span'); need.className = 'adv-card-need'; need.hidden = true;
+      txt.appendChild(nm); txt.appendChild(rule); txt.appendChild(need);
+      lab.appendChild(box); lab.appendChild(num); lab.appendChild(txt);
+      div.appendChild(lab);
+      boxes[c] = box; needEls[c] = need; rows[c] = lab;
+      box.addEventListener('change', function () {
+        if (box.checked) st.cards.add(c); else st.cards.delete(c);
+        syncCards(); schedule();
+      });
+    });
+    $('aGroups').appendChild(div);
+  });
+  function syncCards() {
+    var seg = st.cards.has(1);
+    for (var c = 1; c <= 17; c++) {
+      var b = boxes[c];
+      b.checked = st.cards.has(c);
+      var dead = !seg && c !== 1 && c !== 15;
+      b.disabled = dead;
+      rows[c].classList.toggle('off', dead);
+      var miss = (API.NEEDS[c] || []).filter(function (d) { return !st.cards.has(d); });
+      var el = needEls[c];
+      if (b.checked && !dead && miss.length) {
+        el.hidden = false;
+        el.textContent = 'Needs card' + (miss.length > 1 ? 's ' : ' ') + miss.join(' and ') + ', which ' + (miss.length > 1 ? 'are' : 'is') + ' off.';
+      } else el.hidden = true;
+    }
+    $('aHint0').hidden = seg;
+    var pres = root.querySelectorAll('.adv-presets button');
+    for (var i = 0; i < pres.length; i++) {
+      var t = +pres[i].dataset.tier;
+      pres[i].setAttribute('aria-pressed', sameSet(st.cards, API.TIERS[t]) ? 'true' : 'false');
+    }
+  }
+  root.querySelector('.adv-presets').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    st.cards = new Set(API.TIERS[+b.dataset.tier]); syncCards(); update();
+  });
+  netSel.addEventListener('change', function () { st.net = netSel.value; update(); });
+  $('aN').addEventListener('change', function () { st.n = +$('aN').value; update(); });
+  $('aSeed').addEventListener('click', function () { st.seed = 1 + Math.floor(Math.random() * 9999); update(); });
+  var timer = 0;
+  function schedule() { clearTimeout(timer); timer = setTimeout(update, 160); }
+
+  // ---- runs
+  var cur = null, refs = {}, token = 0;
+  function update() {
+    var my = ++token, nk = netKey(), cards = Array.from(st.cards);
+    netSel.value = st.net;
+    $('aNetNote').textContent = NET_NOTE[st.net];
+    $('aSeedL').textContent = 'network #' + st.seed;
+    root.classList.add('busy');
+    $('aStatus').textContent = 'Simulating ' + st.n + ' nodes…';
+    var t0 = performance.now();
+    get(cards, true).then(function (r) {
+      if (my !== token) return;
+      cur = r; root.classList.remove('busy');
+      var conns = degreeOf(st.n);
+      $('aStatus').textContent = (r.K > 1 ? 'The payload goes out as ' + r.N + ' chunks of ' + Math.round(r.chunkBytes / 1000) + ' KB. ' :
+        'The payload goes out as one gossip message of 746 KB. ') + st.n + ' nodes, ' + conns + ' connections each, 8 of them in the mesh. ' +
+        'Changes are against every card on, on the same network.';
+      renderStats(); renderChart(); setMap(r);
+    });
+    var R = refs[nk] || (refs[nk] = {});
+    if (!R.t4) get(API.TIERS[4], false).then(function (r) { R.t4 = r; if (netKey() === nk) { renderStats(); renderChart(); } });
+    if (!R.b0) get([], false).then(function (r) { R.b0 = r; if (netKey() === nk) renderChart(); });
+  }
+
+  // ---- the stat tiles
+  function tile(vid, did, value, d) {
+    $(vid).textContent = value;
+    var el = $(did); el.textContent = d ? d.text : ''; el.className = 'adv-tile-d' + (d && d.cls ? ' ' + d.cls : '');
+  }
+  function delta(v, ref, time) {
+    if (!isFinite(v) || !isFinite(ref) || !ref) return null;
+    var ratio = v / ref, up = ratio > 1, p = Math.round(100 * (ratio - 1));
+    var big = up ? ratio >= 2 : ratio <= 0.5;
+    if (!big && p === 0) return { text: 'same as every card', cls: '' };
+    var mag = big ? (up ? ratio : 1 / ratio).toFixed(1) + '×' : Math.abs(p) + '%';
+    return { text: (up ? '▲ ' : '▼ ') + mag + ' ' + (time ? (up ? 'slower' : 'faster') : (up ? 'more' : 'less')), cls: up ? 'bad' : 'good' };
+  }
+  function renderStats() {
+    if (!cur) return;
+    var R = refs[netKey()] || {}, t4 = R.t4, all = sameSet(st.cards, API.TIERS[4]);
+    var dd = function (v, ref, time) { return all ? { text: 'every card on', cls: '' } : (ref == null ? null : delta(v, ref, time)); };
+    tile('aV50', 'aD50', fmtT(cur.p50), dd(cur.p50, t4 && t4.p50, true));
+    tile('aV99', 'aD99', fmtT(cur.p99), dd(cur.p99, t4 && t4.p99, true));
+    tile('aVrx', 'aDrx', fmtX(cur.copies), dd(cur.copies, t4 && t4.copies, false));
+    tile('aVsrc', 'aDsrc', fmtX(cur.sourceUp), dd(cur.sourceUp, t4 && t4.sourceUp, false));
+  }
+
+  // ---- the map
+  var cv = $('aCv'), ctx = cv.getContext('2d'), mapTip = $('aMapTip');
+  var M = { r: null, W: 0, H: 0, x: null, y: null, dot: 3, fi: 0, playing: false, raf: 0, last: 0, t: 0, colors: null };
+  function readColors() {
+    var cs = getComputedStyle(root);
+    var g = function (v) { return cs.getPropertyValue(v).trim(); };
+    M.colors = { q1: g('--q1'), q2: g('--q2'), q3: g('--q3'), q4: g('--q4'), qd: g('--qd'), ring: g('--border-strong'),
+      line: g('--border'), surf: g('--surface-1'), text: g('--text-secondary'), ink: g('--text-primary') };
+  }
+  function layout() {
+    var r = M.r; if (!r) return;
+    var W = cv.clientWidth || 680, n = r.n;
+    var base = n <= 100 ? 4.2 : n <= 200 ? 3.3 : 2.3;
+    M.dot = Math.max(1.6, base * Math.min(1, W / 680));
+    var sp = M.dot * 1.95, cnt = [0, 0, 0, 0, 0];
+    for (var i = 0; i < n; i++) cnt[r.nodes[i].region]++;
+    var rad = cnt.map(function (c) { return sp * Math.sqrt(Math.max(1, c)); });
+    var topR = Math.max(rad[0], rad[1], rad[2], rad[3]);
+    var yTop = 26 + topR, yBot = yTop + topR + 28 + rad[4], H = Math.round(yBot + rad[4] + 12);
+    M.cy = [yTop, yTop, yTop, yTop, yBot];
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    M.W = W; M.H = H;
+    var k = new Int32Array(5);
+    M.x = new Float32Array(n); M.y = new Float32Array(n); M.rad = new Float32Array(5);
+    for (i = 0; i < n; i++) {                 // each region a sunflower, the builder at its region's centre
+      var g = r.nodes[i].region, j = k[g]++;
+      var rr = sp * Math.sqrt(j + (i === 0 ? 0 : 0.6)), th = j * 2.39996323;
+      M.x[i] = REGIONS[g][1] * W + rr * Math.cos(th);
+      M.y[i] = M.cy[g] + rr * Math.sin(th);
+      if (rr > M.rad[g]) M.rad[g] = rr;
+    }
+  }
+  function draw() {
+    var r = M.r; if (!r || !M.x) return;
+    var C = M.colors, n = r.n, W = M.W, H = M.H, d = M.dot;
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '11px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = C.text;
+    for (var g = 0; g < 5; g++) ctx.fillText(REGIONS[g][0], REGIONS[g][1] * W, M.cy[g] - M.rad[g] - d - 6);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath();
+    r.nodes[0].mesh.forEach(function (q) { ctx.moveTo(M.x[0], M.y[0]); ctx.lineTo(M.x[q], M.y[q]); });
+    ctx.stroke();
+    var base = M.fi * n, buf = r.frameBuf;
+    for (var i = 1; i < n; i++) {
+      var p = buf ? buf[base + i] : 255;
+      var fill = p === 255 ? C.qd : p === 0 ? null : p < 64 ? C.q1 : p < 127 ? C.q2 : p < 191 ? C.q3 : C.q4;
+      ctx.beginPath();
+      if (r.nodes[i].dc) ctx.rect(M.x[i] - d * 0.9, M.y[i] - d * 0.9, d * 1.8, d * 1.8);
+      else ctx.arc(M.x[i], M.y[i], d, 0, 6.2832);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      else { ctx.fillStyle = C.surf; ctx.fill(); ctx.strokeStyle = C.ring; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+    var bx = M.x[0], by = M.y[0], s = Math.max(5, d * 2.2);
+    ctx.beginPath(); ctx.moveTo(bx, by - s); ctx.lineTo(bx + s, by); ctx.lineTo(bx, by + s); ctx.lineTo(bx - s, by); ctx.closePath();
+    ctx.fillStyle = C.ink; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.surf; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.font = '600 11px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = C.surf; ctx.strokeText('Builder', bx + s + 4, by + 4);   // a halo over the dots
+    ctx.fillStyle = C.ink; ctx.fillText('Builder', bx + s + 4, by + 4);
+  }
+  function readout() {
+    var r = M.r; if (!r) return;
+    var t = M.fi * r.frameDt, buf = r.frameBuf, n = r.n, base = M.fi * n, k = 0;
+    for (var i = 1; i < n; i++) if (!buf || buf[base + i] === 255) k++;
+    $('aT').innerHTML = '';
+    var b = document.createElement('b'); b.textContent = fmtT(t);
+    $('aT').appendChild(b); $('aT').appendChild(document.createTextNode(' after the builder published'));
+    $('aDone').textContent = k + ' of ' + (n - 1) + ' nodes have the payload';
+    $('aScrub').value = M.fi;
+  }
+  function setMap(r) {
+    M.r = r; readColors(); layout();
+    var last = Math.max(0, r.frameCount - 1);
+    $('aScrub').max = last;
+    cancelAnimationFrame(M.raf); M.playing = false;
+    if (reduce) { M.fi = last; M.t = last * r.frameDt; } else { M.fi = 0; M.t = 0; }
+    draw(); readout(); setPlay();
+    if (!reduce) play();
+  }
+  function setPlay() { $('aPlay').textContent = M.playing ? 'Pause' : (M.r && M.fi >= M.r.frameCount - 1 ? 'Replay' : 'Play'); }
+  function play() {
+    var r = M.r; if (!r) return;
+    if (M.fi >= r.frameCount - 1) { M.fi = 0; M.t = 0; }
+    M.playing = true; M.last = performance.now(); setPlay();
+    M.raf = requestAnimationFrame(step);
+  }
+  function step(ts) {
+    if (!M.playing) return;
+    var r = M.r, dt = Math.min(0.1, (ts - M.last) / 1000); M.last = ts;
+    M.t += dt * st.speed;
+    var fi = Math.min(r.frameCount - 1, Math.floor(M.t / r.frameDt));
+    if (fi !== M.fi) { M.fi = fi; draw(); readout(); }
+    if (fi >= r.frameCount - 1) { M.playing = false; setPlay(); return; }
+    M.raf = requestAnimationFrame(step);
+  }
+  $('aPlay').addEventListener('click', function () {
+    if (M.playing) { M.playing = false; cancelAnimationFrame(M.raf); setPlay(); } else play();
+  });
+  $('aScrub').addEventListener('input', function () {
+    M.playing = false; cancelAnimationFrame(M.raf);
+    M.fi = +$('aScrub').value; M.t = M.fi * (M.r ? M.r.frameDt : 0); draw(); readout(); setPlay();
+  });
+  $('aSpeed').addEventListener('change', function () { st.speed = +$('aSpeed').value; });
+  var LINK = { home: 'Home link, 50/100 Mbps', dc: 'Datacenter link, 1 Gbps' };
+  cv.addEventListener('pointermove', function (ev) {
+    var r = M.r; if (!r || !M.x) return;
+    var rect = cv.getBoundingClientRect(), px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    var best = -1, bd = 144;
+    for (var i = 0; i < r.n; i++) { var dx = M.x[i] - px, dy = M.y[i] - py, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = i; } }
+    if (best < 0) { mapTip.hidden = true; return; }
+    var nd = r.nodes[best], p = r.frameBuf ? r.frameBuf[M.fi * r.n + best] : 255;
+    var lines = [best === 0 ? 'The builder, ' + REGIONS[nd.region][0] : 'Node ' + best + ', ' + REGIONS[nd.region][0],
+      nd.dc ? LINK.dc : LINK.home,
+      best === 0 ? 'Publishes at 0 ms' : p === 255 ? 'Had the payload at ' + fmtT(r.doneAt[best]) :
+        (p === 0 ? 'No chunks yet' : 'Holds ' + Math.round(100 * p / 254) + '% of what it needs') + '; has it at ' + fmtT(r.doneAt[best])];
+    mapTip.textContent = '';
+    lines.forEach(function (s, k) { var e = document.createElement('div'); e.textContent = s; if (k) e.className = 'n'; mapTip.appendChild(e); });
+    mapTip.hidden = false;
+    var w = mapTip.offsetWidth, x = M.x[best] + 12, y = M.y[best] + 10;
+    if (x + w > M.W) x = M.x[best] - w - 12;
+    mapTip.style.left = Math.max(0, x) + 'px'; mapTip.style.top = y + 'px';
+  });
+  cv.addEventListener('pointerleave', function () { mapTip.hidden = true; });
+
+  // ---- the chart
+  var svg = $('aSvg'), tip = $('aTip'), NS = 'http://www.w3.org/2000/svg';
+  var ch = null;
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function series() {
+    var R = refs[netKey()] || {}, out = [];
+    var all = sameSet(st.cards, API.TIERS[4]), zero = effective(st.cards).length === 0;
+    if (cur) out.push({ name: 'This run: ' + describe(st.cards), color: 'var(--s1)', r: cur });
+    if (R.t4 && !all) out.push({ name: 'Every card (tier 4)', color: 'var(--s2)', r: R.t4 });
+    if (R.b0 && !zero && st.cmp0) out.push({ name: 'Whole message (card 0)', color: 'var(--s3)', r: R.b0 });
+    out.forEach(function (s) {
+      s.t = s.r.doneAt.filter(function (v, i) { return i > 0; }).sort(function (a, b) { return a - b; });
+    });
+    return out;
+  }
+  function niceStep(x, most) {
+    var steps = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10];
+    for (var i = 0; i < steps.length; i++) if (x / steps[i] <= most) return steps[i];
+    return 20;
+  }
+  function renderChart() {
+    var list = series();
+    var key = $('aKey'); key.textContent = '';
+    list.forEach(function (s) {
+      var sp = document.createElement('span');
+      var k = document.createElement('span'); k.className = 'adv-key'; k.style.background = s.color;
+      sp.appendChild(k); sp.appendChild(document.createTextNode(s.name)); key.appendChild(sp);
+    });
+    var zero = effective(st.cards).length === 0;
+    if (!zero) {
+      var lab = document.createElement('label'), cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = st.cmp0; cb.id = 'aCmp0';
+      cb.addEventListener('change', function () { st.cmp0 = cb.checked; renderChart(); });
+      lab.appendChild(cb); lab.appendChild(document.createTextNode('Compare with the whole message (card 0)'));
+      key.appendChild(lab);
+    }
+    var W = svg.clientWidth || svg.parentNode.clientWidth || 680, H = 250, L = 44, Rm = 14, T = 10, B = 30;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!list.length) return;
+    var xmax = 0;
+    list.forEach(function (s) { var f = s.t.filter(isFinite); var v = f.length ? f[f.length - 1] : 0; if (f.length < s.t.length) v = Math.max(v, s.r.tEnd); xmax = Math.max(xmax, v); });
+    var stp = niceStep(xmax * 1.02, W < 480 ? 4 : 6), X = Math.max(stp, Math.ceil(xmax * 1.02 / stp) * stp);
+    var sx = function (t) { return L + (W - L - Rm) * Math.min(t, X) / X; }, sy = function (f) { return T + (H - T - B) * (1 - f); };
+    var gGrid = el('g', {}, svg);
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      el('line', { x1: L, x2: W - Rm, y1: sy(f), y2: sy(f), stroke: f === 0 ? 'var(--border-strong)' : 'var(--border)', 'stroke-width': 1 }, gGrid);
+      var tx = el('text', { x: L - 8, y: sy(f) + 4, 'text-anchor': 'end', class: 'tick' }, gGrid); tx.textContent = Math.round(f * 100) + '%';
+    });
+    var nt = Math.round(X / stp);
+    for (var ti = 0; ti <= nt; ti++) {         // the unit once, on the last tick
+      var t = ti * stp, last = ti === nt;
+      var tx2 = el('text', { x: sx(t), y: H - 10, 'text-anchor': last ? 'end' : 'middle', class: 'tick' }, gGrid);
+      tx2.textContent = X < 2 ? Math.round(t * 1000) + (last ? ' ms' : '') : (Math.round(t * 100) / 100) + (last ? ' s' : '');
+      if (last) tx2.setAttribute('x', sx(t) + 4);
+    }
+    list.forEach(function (s) {
+      var m = s.t.length, d = 'M' + sx(0) + ',' + sy(0);
+      for (var k = 0; k < m; k++) { if (!isFinite(s.t[k])) break; d += 'H' + sx(s.t[k]).toFixed(1) + 'V' + sy((k + 1) / m).toFixed(1); }
+      d += 'H' + sx(X);
+      el('path', { d: d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    });
+    var cross = el('line', { y1: T, y2: H - B, stroke: 'var(--border-strong)', 'stroke-width': 1, visibility: 'hidden' }, svg);
+    ch = { list: list, sx: sx, X: X, L: L, W: W, Rm: Rm, cross: cross };
+    svg.setAttribute('aria-label', 'Line chart of the share of nodes holding the payload over time. ' + list.map(function (s) {
+      return s.name + ': half by ' + fmtT(s.r.p50) + ', 99% by ' + fmtT(s.r.p99) + '.';
+    }).join(' '));
+    renderTable();
+  }
+  function share(s, t) {
+    var lo = 0, hi = s.t.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (s.t[mid] <= t) lo = mid + 1; else hi = mid; }
+    return lo / s.t.length;
+  }
+  svg.addEventListener('pointermove', function (ev) {
+    if (!ch) return;
+    var rect = svg.getBoundingClientRect(), px = (ev.clientX - rect.left) * (ch.W / rect.width);
+    if (px < ch.L || px > ch.W - ch.Rm) { hideTip(); return; }
+    var t = (px - ch.L) / (ch.W - ch.L - ch.Rm) * ch.X;
+    ch.cross.setAttribute('x1', px); ch.cross.setAttribute('x2', px); ch.cross.setAttribute('visibility', 'visible');
+    tip.textContent = '';
+    var h = document.createElement('div'); h.className = 'n'; h.textContent = fmtT(t) + ' after publishing'; tip.appendChild(h);
+    ch.list.forEach(function (s) {
+      var row = document.createElement('div');
+      var v = document.createElement('span'); v.className = 'v'; v.textContent = Math.round(share(s, t) * 100) + '% ';
+      var k = document.createElement('span'); k.className = 'adv-key'; k.style.background = s.color; k.style.marginLeft = '4px';
+      var nm = document.createElement('span'); nm.className = 'n'; nm.textContent = s.name;
+      row.appendChild(v); row.appendChild(k); row.appendChild(nm); tip.appendChild(row);
+    });
+    tip.hidden = false;
+    var cssX = px * rect.width / ch.W, w = tip.offsetWidth;
+    tip.style.left = (cssX + 14 + w > rect.width ? Math.max(0, cssX - w - 14) : cssX + 14) + 'px';
+    tip.style.top = '8px';
+  });
+  function hideTip() { tip.hidden = true; if (ch) ch.cross.setAttribute('visibility', 'hidden'); }
+  svg.addEventListener('pointerleave', hideTip);
+  function renderTable() {
+    var R = refs[netKey()] || {}, rowsT = [];
+    var all = sameSet(st.cards, API.TIERS[4]), zero = effective(st.cards).length === 0;
+    if (cur) rowsT.push(['This run', cur]);
+    if (R.t4 && !all) rowsT.push(['Every card', R.t4]);
+    if (R.b0 && !zero) rowsT.push(['Card 0', R.b0]);
+    var tb = $('aTbl'); tb.textContent = '';
+    var head = ['', 'Half have it', '90%', '99%', 'All', 'Received', 'Builder sent'];
+    var tr = document.createElement('tr');
+    head.forEach(function (h) { var th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
+    tb.appendChild(tr);
+    rowsT.forEach(function (x) {
+      var r = x[1], row = document.createElement('tr');
+      [x[0], fmtT(r.p50), fmtT(r.p90), fmtT(r.p99), fmtT(r.max), fmtX(r.copies), fmtX(r.sourceUp)].forEach(function (v) {
+        var td = document.createElement('td'); td.textContent = v; row.appendChild(td);
+      });
+      tb.appendChild(row);
+    });
+  }
+
+  // ---- open, resize, theme
+  var started = false;
+  function opened() {
+    if (!$('advD').open) { M.playing = false; cancelAnimationFrame(M.raf); setPlay(); return; }
+    if (!started) { started = true; syncCards(); update(); }
+    else if (M.r) { layout(); draw(); renderChart(); }
+  }
+  $('advD').addEventListener('toggle', opened);
+  if ($('advD').open) opened();             // open before this script ran
+  var rz = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rz);
+    rz = setTimeout(function () { if (!$('advD').open || !M.r) return; layout(); draw(); renderChart(); }, 120);
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var onTheme = function () { if (M.r) { readColors(); draw(); } };
+    if (mq.addEventListener) mq.addEventListener('change', onTheme); else if (mq.addListener) mq.addListener(onTheme);
+  }
+})();
+</script>
+</section>
 </body>
 </html>
