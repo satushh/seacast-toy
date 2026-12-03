@@ -360,6 +360,323 @@ reset();
 <li><b>Decode at half.</b> Any K of the 2K chunks rebuild the envelope, which is then imported as usual.</li>
 </ol>
 <p class="note">This is a toy model. The network, speeds and scheduling are illustrative, not measurements. The chunk size, the equal parity, the push to 2 peers, and the bitmaps and asks follow Csaba Kiraly’s Prysm branch <a href="https://github.com/cskiraly/prysm/tree/seacast-devnet-clean">seacast-devnet-clean</a>.</p>
+<style>
+.pq{margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
+.pq h2{font-size:20px;line-height:1.3;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em}
+.pq h3{font-size:14px;line-height:1.4;font-weight:600;margin:20px 0 8px}
+.pq p{margin:0 0 10px}
+.pq .pq-note{font-size:13px;color:var(--text-secondary);margin:14px 0 0}
+.pq-ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.pq-ctrl span{flex:1}
+.pq-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:0 0 12px}
+.pq-stat{background:var(--bg-neutral);border-radius:var(--radius);padding:9px 12px}
+.pq-stat div:first-child{font-size:12px;color:var(--text-secondary);line-height:1.3}
+.pq-stat div:last-child{font-size:22px;font-weight:500}
+.pq-legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary)}
+.pq-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.pq-cap{font-size:13px;color:var(--text-secondary);margin:2px 0 12px;min-height:20px}
+.pq-wrap{overflow-x:auto}
+.pq table{border-collapse:collapse;font-size:12.5px;width:100%}
+.pq th,.pq td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--border);line-height:1.4}
+.pq th{font-weight:600;color:var(--text-secondary);white-space:nowrap}
+.pq td.num,.pq th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pq-stack{display:grid;gap:8px;margin:12px 0 6px}
+.pq-band{border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--surface-1)}
+.pq-band-l{font-size:12px;font-weight:600;color:var(--text-secondary);margin:0 0 8px}
+.pq-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pq-box{background:var(--bg-neutral);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4}
+.pq-box b{display:block;font-size:14px;font-weight:600}
+.pq-box span{display:block;color:var(--text-secondary);font-size:12px}
+.pq-box em{display:block;font-style:normal;font-size:12px;color:var(--text-accent);margin-top:4px}
+.pq-callout{border:1px solid var(--border-accent);background:var(--bg-accent);border-radius:var(--radius);padding:10px 12px;font-size:13px;margin:10px 0 0}
+.pq a{color:var(--text-accent)}
+.pq-matrix{min-width:860px}
+.pq-matrix th:first-child,.pq-matrix td:first-child{position:sticky;left:0;background:var(--surface-1);z-index:1;min-width:120px}
+</style>
+
+<section class="pq" id="woof" aria-labelledby="woofH">
+<h2 id="woofH">How WOOF v1 spreads a proof</h2>
+<p class="lede">WOOF (EIP-8529) is the proof protocol the 2 December P2P call named. In its v1 settings only the aggregator pushes; every other node announces the chunks it holds and pulls the ones it lacks. The signed header travels with the first chunk a node sends to each peer. Press Play, or Step.</p>
+<p class="sr-only">Animated toy network of an aggregator and six nodes showing WOOF v1: the aggregator pushes each of eight proof chunks to two peers, the first chunk to each peer carries the signed header, and nodes announce have bitmaps and request the rarest chunk they lack from each peer.</p>
+<div class="pq-ctrl"><span></span><button id="wPlay" type="button"><span id="wPlayL">Play</span></button><button id="wStep" type="button">Step</button><button id="wReset" type="button">Reset</button></div>
+<div class="scroll"><svg id="wNet" width="100%" viewBox="0 0 680 280" role="img" aria-label="Network of an aggregator and six nodes with the proof chunks each one holds"></svg></div>
+<p class="pq-cap" id="wCap" aria-live="polite"></p>
+<div class="pq-stats">
+<div class="pq-stat"><div>Step</div><div id="wT">0</div></div>
+<div class="pq-stat"><div>Nodes with the proof</div><div id="wD">0 / 6</div></div>
+<div class="pq-stat"><div>Chunk messages</div><div id="wC">0</div></div>
+<div class="pq-stat"><div>Headers sent</div><div id="wH">0</div></div>
+<div class="pq-stat"><div>Have bitmaps</div><div id="wA">0</div></div>
+<div class="pq-stat"><div>Requests</div><div id="wR">0</div></div>
+</div>
+<div class="pq-legend">
+<span><span class="pq-sw" style="background:#7F77DD"></span>Proof chunk</span>
+<span><span class="pq-sw" style="background:#7F77DD"></span><span class="pq-sw" style="background:var(--text-primary);margin-left:-4px"></span>Chunk with the signed header</span>
+<span><span class="pq-sw" style="border:1.5px solid var(--text-secondary);width:14px;height:7px;border-radius:1px"></span>Have bitmap</span>
+<span><span class="pq-sw" style="border:1.5px solid var(--text-secondary);border-radius:50%"></span>Request</span>
+<span><span class="pq-sw" style="background:var(--text-primary)"></span>In a node: holds the header</span>
+</div>
+<p class="pq-note">A toy: 8 chunks here, 64 in the EIP, and each step lets a node send 2 chunks while bitmaps and requests are free. The rules are EIP-8529's at <a href="https://github.com/kamilsa/EIPs/blob/1ba46bfcd991adc2824681677fc26e7747f55cf2/EIPS/eip-8529.md">1ba46bfc</a>: PUSH_PEERS 2, PUSH_PHASE and REQUEST_DELAY 0, one request per peer at a time, rarest first, the header with the first chunk to a peer not known to hold it. Unlike the SEACAST toy above, there is no parity: a node needs every chunk.</p>
+<script>
+(function(){
+var K=8,U=2,PUSH=2,DUR=850;
+var NAMES=['Aggregator','Node 1','Node 2','Node 3','Node 4','Node 5','Node 6'];
+var POS=[[90,140],[300,50],[300,140],[300,230],[540,50],[540,140],[540,230]];
+var EDGES=[[0,1],[0,2],[0,3],[1,2],[2,3],[1,4],[1,5],[2,4],[2,6],[3,5],[3,6],[4,5],[5,6]];
+var HW=56,HH=25,N=NAMES.length,CH='#7F77DD';
+var NB=NAMES.map(function(){return [];});EDGES.forEach(function(e){NB[e[0]].push(e[1]);NB[e[1]].push(e[0]);});
+var arr=function(v){var a=[];for(var c=0;c<K;c++)a.push(v);return a;};
+var cnt=function(a){var s=0;for(var i=0;i<a.length;i++)if(a[i])s++;return s;};
+var grid=function(f){return NAMES.map(function(_,i){return NAMES.map(function(_,j){return f(i,j);});});};
+function fresh(){
+  var S={t:0,chunks:0,headers:0,anns:0,reqs:0,dup:0,flights:[],newly:[],served:0,pulled:0,
+    have:NAMES.map(function(_,i){return arr(i===0?1:0);}),hdr:NAMES.map(function(_,i){return i===0;}),
+    known:grid(function(){return arr(0);}),hdrK:grid(function(){return false;}),sent:grid(function(){return arr(0);}),
+    ann:grid(function(){return arr(0);}),out:grid(function(){return -1;}),infl:NAMES.map(function(){return arr(0);}),
+    reqIn:NAMES.map(function(){return [];}),told:NAMES.map(function(){return arr(0);}),pushQ:[]};
+  for(var c=0;c<K;c++)S.pushQ.push({c:c,left:PUSH});
+  return S;
+}
+function sendChunk(S,out,n,p,c){
+  var h=!S.hdrK[n][p];
+  if(h){S.hdrK[n][p]=true;S.headers++;}
+  S.sent[n][p][c]=1;S.known[n][p][c]=1;S.chunks++;
+  out.push({from:n,to:p,kind:'chunk',c:c,hdr:h});
+}
+function step(S){
+  var out=[],load=NAMES.map(function(){return 0;});
+  S.served=0;S.pulled=0;
+  for(var n=0;n<N;n++){                                    // chunks: answers first, then the aggregator's pushes
+    var b=U,keep=[];
+    S.reqIn[n].forEach(function(r){
+      if(!S.have[n][r.c]||S.sent[n][r.from][r.c])return;
+      if(b>0){sendChunk(S,out,n,r.from,r.c);b--;S.served++;}else keep.push(r);
+    });
+    S.reqIn[n]=keep;
+    while(n===0&&b>0&&S.pushQ.length){
+      var it=S.pushQ[0];
+      var cand=NB[0].filter(function(p){return !S.known[0][p][it.c];});
+      if(!cand.length){S.pushQ.shift();continue;}
+      cand.sort(function(p,q){return (cnt(S.sent[0][p])+load[p])-(cnt(S.sent[0][q])+load[q])||p-q;});
+      sendChunk(S,out,0,cand[0],it.c);load[cand[0]]++;b--;
+      if(--it.left<=0)S.pushQ.shift();
+    }
+  }
+  for(n=0;n<N;n++){                                         // a node whose have changed tells every peer
+    var ch=false;for(var c=0;c<K;c++)if(S.have[n][c]!==S.told[n][c])ch=true;
+    if(!ch)continue;
+    S.told[n]=S.have[n].slice();
+    NB[n].forEach(function(p){out.push({from:n,to:p,kind:'ann',bits:S.have[n].slice()});S.anns++;});
+  }
+  for(n=1;n<N;n++){                                         // rarest first, one request per peer at a time
+    if(cnt(S.have[n])===K)continue;
+    NB[n].forEach(function(p){
+      if(S.out[n][p]>=0)return;
+      var best=-1,bc=99;
+      for(var c=0;c<K;c++){
+        if(!S.ann[n][p][c]||S.have[n][c]||S.infl[n][c])continue;
+        var r=NB[n].filter(function(z){return S.ann[n][z][c];}).length;
+        if(r<bc){bc=r;best=c;}
+      }
+      if(best<0)return;
+      out.push({from:n,to:p,kind:'req',c:best});S.out[n][p]=best;S.infl[n][best]=1;S.reqs++;
+    });
+  }
+  var before=NAMES.map(function(_,i){return cnt(S.have[i])===K;});
+  out.forEach(function(f){                                  // everything arrives at the end of the step
+    var m=f.to;
+    if(f.kind==='chunk'){
+      S.known[m][f.from][f.c]=1;S.hdrK[m][f.from]=true;
+      if(S.out[m][f.from]===f.c){S.out[m][f.from]=-1;S.pulled++;}
+      if(!S.hdr[m]&&!f.hdr)return;
+      if(S.have[m][f.c]){S.dup++;return;}
+      S.have[m][f.c]=1;S.hdr[m]=true;S.infl[m][f.c]=0;
+    }else if(f.kind==='ann'){
+      for(var c=0;c<K;c++)if(f.bits[c]){S.ann[m][f.from][c]=1;S.known[m][f.from][c]=1;}
+      if(cnt(f.bits))S.hdrK[m][f.from]=true;
+    }else S.reqIn[m].push({from:f.from,c:f.c});
+  });
+  S.newly=[];for(var i=1;i<N;i++)if(!before[i]&&cnt(S.have[i])===K)S.newly.push(i);
+  S.flights=out;S.t++;
+}
+var allDone=function(S){for(var i=1;i<N;i++)if(cnt(S.have[i])<K)return false;return true;};
+var doneCount=function(S){var s=0;for(var i=1;i<N;i++)if(cnt(S.have[i])===K)s++;return s;};
+var NS='http://www.w3.org/2000/svg',$=function(id){return document.getElementById(id);};
+var svg=$('wNet'),S=fresh(),shown=null,busy=false,playing=false,raf=0,timer=0;
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce)DUR=0;
+function el(tag,a,p){var e=document.createElementNS(NS,tag);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function clip(a,b){var dx=b[0]-a[0],dy=b[1]-a[1];var t=Math.min(dx?HW/Math.abs(dx):1e9,dy?HH/Math.abs(dy):1e9);return [[a[0]+dx*t,a[1]+dy*t],[b[0]-dx*t,b[1]-dy*t]];}
+var gE=el('g',{},svg),gN=el('g',{},svg),gF=el('g',{},svg),boxes=[];
+EDGES.forEach(function(e){var c=clip(POS[e[0]],POS[e[1]]);el('line',{x1:c[0][0],y1:c[0][1],x2:c[1][0],y2:c[1][1],stroke:'var(--border-strong)','stroke-width':1},gE);});
+NAMES.forEach(function(nm,i){
+  var x=POS[i][0],y=POS[i][1],g=el('g',{},gN);
+  var box=el('rect',{x:x-HW,y:y-HH,width:HW*2,height:HH*2,rx:8,'stroke-width':0.5},g);box.style.fill='var(--surface-2)';box.style.stroke='var(--border-strong)';
+  var t=el('text',{x:x-47,y:y-9,'dominant-baseline':'central','class':'ts'},g);t.textContent=nm;t.style.fill='var(--text-primary)';
+  var s=el('text',{x:x+47,y:y-9,'text-anchor':'end','dominant-baseline':'central','class':'ts'},g);
+  var cells=[];for(var c=0;c<K;c++){var r=el('rect',{x:x-47+c*10.5,y:y+4,width:8.5,height:10,rx:2,'stroke-width':0.5},g);r.style.stroke='var(--border-strong)';cells.push(r);}
+  var h=el('rect',{x:x+39,y:y+4,width:8,height:10,rx:2,'stroke-width':0.5},g);h.style.stroke='var(--border-strong)';
+  boxes.push({box:box,s:s,cells:cells,h:h});
+});
+function snap(){return {have:S.have.map(function(a){return a.slice();}),hdr:S.hdr.slice()};}
+function draw(){
+  boxes.forEach(function(b,i){
+    var k=cnt(shown.have[i]),d=k===K&&i>0;
+    b.box.style.stroke=d?'var(--text-success)':'var(--border-strong)';b.box.setAttribute('stroke-width',d?1.5:0.5);
+    b.s.textContent=i===0?'':(d?'done':k+'/'+K);b.s.style.fill=d?'var(--text-success)':'var(--text-secondary)';
+    b.cells.forEach(function(r,c){r.style.fill=shown.have[i][c]?CH:'transparent';});
+    b.h.style.fill=shown.hdr[i]?'var(--text-primary)':'transparent';
+  });
+  $('wT').textContent=S.t;$('wD').textContent=doneCount(S)+' / 6';$('wC').textContent=S.chunks;
+  $('wH').textContent=S.headers;$('wA').textContent=S.anns;$('wR').textContent=S.reqs;
+}
+function names(ids){return ids.length===1?NAMES[ids[0]]:'Nodes '+ids.map(function(i){return i;}).join(', ').replace(/, (\d+)$/,' and $1');}
+function caption(){
+  var t;
+  if(S.t===0)t='The aggregator holds all 8 chunks and the signed header. Press Play.';
+  else if(allDone(S))t='Every node holds the proof after '+S.t+' steps: '+S.chunks+' chunk messages, '+S.headers+' of them with the header.';
+  else if(S.newly.length)t=names(S.newly)+(S.newly.length>1?' hold':' holds')+' all 8 chunks and can check the proof against the signed root.';
+  else if(S.t===1)t='The aggregator pushes each chunk to 2 of its peers. The first chunk to each peer carries the header with its 2,404-byte signature.';
+  else if(S.t===2)t='Nodes that got a chunk announce a have bitmap to every peer. Nobody but the aggregator pushes.';
+  else if(S.pulled)t='Answers arrive: each node asked each announcer for the chunk the fewest of its peers announced, one at a time.';
+  else t='Nodes ask announcers for the rarest chunk they lack, one request per peer at a time.';
+  $('wCap').textContent=t;
+}
+function startFlights(fl){
+  while(gF.firstChild)gF.removeChild(gF.firstChild);
+  var groups={};
+  fl.forEach(function(f){var k=f.from+'>'+f.to;(groups[k]=groups[k]||[]).push(f);});
+  fl.forEach(function(f){
+    var g=groups[f.from+'>'+f.to];f.k=g.indexOf(f);f.m=g.length;
+    var c=clip(POS[f.from],POS[f.to]);f.a=c[0];f.b=c[1];
+    var dx=f.b[0]-f.a[0],dy=f.b[1]-f.a[1],len=Math.sqrt(dx*dx+dy*dy)||1;f.nx=-dy/len*7;f.ny=dx/len*7;
+    var gg=el('g',{},gF);f.el=gg;
+    if(f.kind==='req'){var c1=el('circle',{r:4,fill:'none','stroke-width':1.5},gg);c1.style.stroke='var(--text-secondary)';}
+    else if(f.kind==='ann'){var r1=el('rect',{x:-7,y:-3.5,width:14,height:7,rx:1,fill:'none','stroke-width':1.5},gg);r1.style.stroke='var(--text-secondary)';}
+    else{var r2=el('rect',{x:-5,y:-5,width:10,height:10,rx:2},gg);r2.style.fill=CH;
+      if(f.hdr){var r3=el('rect',{x:5,y:-5,width:7,height:10,rx:2},gg);r3.style.fill='var(--text-primary)';}}
+  });
+}
+function moveFlights(fl,p){
+  fl.forEach(function(f){
+    var q=Math.max(0,Math.min(1,p*(1+0.18*(f.m-1))-0.18*f.k));
+    f.el.setAttribute('transform','translate('+(f.a[0]+(f.b[0]-f.a[0])*q+f.nx)+','+(f.a[1]+(f.b[1]-f.a[1])*q+f.ny)+')');
+  });
+}
+function setPlay(){$('wPlayL').textContent=playing?'Pause':'Play';}
+function finish(){
+  while(gF.firstChild)gF.removeChild(gF.firstChild);
+  shown=snap();draw();caption();busy=false;
+  if(allDone(S)){playing=false;setPlay();}
+  else if(playing)timer=setTimeout(run,160);
+}
+function run(){
+  if(busy||allDone(S))return;
+  busy=true;step(S);
+  var fl=S.flights;
+  if(!DUR||!fl.length){finish();return;}
+  startFlights(fl);
+  var t0=performance.now();
+  (function frame(now){var p=Math.min(1,((now||performance.now())-t0)/DUR);moveFlights(fl,p);if(p<1)raf=requestAnimationFrame(frame);else finish();})(t0);
+}
+function reset(){
+  cancelAnimationFrame(raf);clearTimeout(timer);busy=false;playing=false;setPlay();
+  while(gF.firstChild)gF.removeChild(gF.firstChild);
+  S=fresh();shown=snap();draw();caption();
+}
+$('wReset').addEventListener('click',reset);
+$('wStep').addEventListener('click',function(){playing=false;setPlay();clearTimeout(timer);run();});
+$('wPlay').addEventListener('click',function(){if(allDone(S))reset();playing=!playing;setPlay();if(playing)run();else clearTimeout(timer);});
+reset();
+})();
+</script>
+</section>
+
+<section class="pq" id="layers" aria-labelledby="layersH">
+<h2 id="layersH">Three layers, not five protocols</h2>
+<p class="lede">SEACAST, WOOF and announce and pull are application protocols: each decides what to send, when, and to whom. gossipsub and Waggle are the pubsub protocols they run on, and QUIC carries both. On the 2 December P2P call jxs asked that the discussion stop putting these names side by side, and treat the techniques on top (segmentation, coding, push and pull) apart from the network they run on.</p>
+<div class="pq-stack" role="img" aria-label="Three layers: application protocols SEACAST, WOOF, whole-proof announce and pull, and full messages; pubsub carriers gossipsub and Waggle; transport QUIC">
+<div class="pq-band"><div class="pq-band-l">Application protocol: what to send, when, to whom</div>
+<div class="pq-boxes">
+<div class="pq-box"><b>SEACAST</b><span>Chunks, a rate-½ code, adaptive push and disciplined pull. The payload; PQ aggregates on Csaba's branches.</span><em>on gossipsub or Waggle</em></div>
+<div class="pq-box"><b>WOOF (EIP-8529)</b><span>64 proof chunks under one signed root; have and request bitmaps. v1: only the aggregator pushes.</span><em>on Waggle</em></div>
+<div class="pq-box"><b>Whole-proof announce and pull</b><span>Announce a held proof to every peer; fetch the whole proof from one announcer.</span><em>on Waggle</em></div>
+<div class="pq-box"><b>Full messages</b><span>No technique: a whole aggregate per message, as on today's topics.</span><em>on gossipsub</em></div>
+</div></div>
+<div class="pq-band"><div class="pq-band-l">Pubsub carrier: topics, streams, framing</div>
+<div class="pq-boxes">
+<div class="pq-box"><b>gossipsub</b><span>A mesh of 8, IHAVE, IWANT and IDONTWANT, heartbeat gossip, peer scoring.</span></div>
+<div class="pq-box"><b>Waggle</b><span>/waggle/1.0: a stream per topic, ObjectPieces{objectID, piecesMetadata, pieces}, no mesh, no scoring. <a href="https://github.com/libp2p/specs/pull/732">libp2p/specs#732</a>.</span></div>
+</div></div>
+<div class="pq-band"><div class="pq-band-l">Transport</div>
+<div class="pq-boxes"><div class="pq-box"><b>QUIC</b><span>libp2p's connections and streams, under both carriers.</span></div></div></div>
+</div>
+<h3>Who runs what</h3>
+<div class="pq-wrap"><table>
+<tr><th>Where</th><th>Client and branch</th><th>Application protocol</th><th>Carrier</th></tr>
+<tr><td>pq-devnet-0-seacast</td><td>Prysm <code>cskiraly/prysm@seacast-devnet-clean</code>; Silver <code>gattaca-com/pq-silver@seacast-gossip</code></td><td>SEACAST</td><td>gossipsub</td></tr>
+<tr><td>pq-devnet-0-waggle</td><td>Lighthouse <code>kamilsa/lighthouse@leanvm-proof-broadcast</code></td><td>WOOF, for proofs</td><td>Waggle</td></tr>
+<tr><td>A branch, no devnet image yet</td><td>Prysm <code>cskiraly/prysm@waggle-devnet</code></td><td>SEACAST, for the payload and PQ aggregates</td><td>Waggle</td></tr>
+<tr><td>Simulations</td><td>leansim (Kamil: Shadow, rust-libp2p, quinn); jvm-libp2p (Nashatyrev: quiche)</td><td>WOOF, segmented and whole-proof announce and pull, gossip</td><td>Waggle, gossipsub</td></tr>
+</table></div>
+<p class="pq-note">Devnet images from ethpandaops' <a href="https://github.com/ethpandaops/eth-client-docker-image-builder/blob/master/branches.yaml">branches.yaml</a> as of 3 December 2026. The 2 December call recorded two decisions: no gossipsub for PQ proof propagation, with new proof-broadcast protocols on Waggle; and WOOF as the protocol's name, with the choice of v1's techniques left to a follow-up call on 3 December (<a href="https://eipsinsight.com/calls/p2p/012">call notes</a>).</p>
+</section>
+
+<section class="pq" id="matrix" aria-labelledby="matrixH">
+<h2 id="matrixH">What each candidate uses</h2>
+<p class="lede">The five candidates for PQ proof broadcast, by technique. Rows 3 and 4 are one EIP with two settings; rows 1, 3, 4 and 5 run in the proof workload of the advanced simulator below.</p>
+<div class="pq-wrap"><table class="pq-matrix">
+<tr><th>Candidate</th><th>Segmentation</th><th>Signature</th><th>Push</th><th>Announce</th><th>Pull</th><th>Skips superseded aggregates</th><th>Erasure coding</th><th>Adaptive push (SEACAST's R)</th><th>Carrier</th></tr>
+<tr><td>1. gossipsub, full proofs</td><td>No</td><td>Per object: the aggregate's own</td><td>To every mesh peer that sent no IDONTWANT</td><td>Heartbeat IHAVE to a sample of other peers</td><td>IWANT after an IHAVE</td><td>Yes: validation ignores an aggregate whose bits a seen one covers</td><td>No</td><td>No</td><td>gossipsub</td></tr>
+<tr><td>2. SEACAST</td><td>Yes</td><td>Per object: one commitment (the bid for the payload; for aggregates, a claim sent with a peer's first chunk)</td><td>To R peers, fewer as holders appear</td><td>Yes: HAVE bitmaps</td><td>Yes: one announcer at a time</td><td>On Csaba's branches: Silver's rule forwards a committee's best aggregate</td><td>Yes: rate ½</td><td>Yes: the phase, and R by uplink</td><td>gossipsub or Waggle</td></tr>
+<tr><td>3. WOOF, first draft</td><td>64 chunks</td><td>Per object: one leanXMSS signature over the Merkle root, with a peer's first chunk</td><td>Aggregator to 2 peers; relays to 2 for 250 ms</td><td>Have bitmaps every 50 ms</td><td>Rarest first, 1 per peer, after 100 ms</td><td>May (the EIP allows it); off in Kamil's runs</td><td>No; an open question in the EIP</td><td>No: 2 peers</td><td>Waggle</td></tr>
+<tr><td>4. WOOF v1</td><td>64 chunks</td><td>As row 3</td><td>Aggregator only</td><td>Have bitmaps every 50 ms</td><td>Rarest first, 1 per peer, from 0 ms</td><td>As row 3</td><td>No</td><td>No</td><td>Waggle</td></tr>
+<tr><td>5. Whole-proof announce and pull</td><td>No</td><td>Per object; none in Kamil's runs, where a fetched proof is only length-checked</td><td>No</td><td>The whole proof, to every peer</td><td>The whole proof, from the first announcer</td><td>Not described</td><td>No</td><td>No</td><td>Waggle</td></tr>
+</table></div>
+<p class="pq-note">Sources: <a href="https://github.com/kamilsa/EIPs/blob/1ba46bfcd991adc2824681677fc26e7747f55cf2/EIPS/eip-8529.md">EIP-8529</a> at 1ba46bfc and its first draft 5e9964d; <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> and the aggregate code on <code>cskiraly/prysm@waggle-devnet</code>; <a href="https://kamilsa.github.io/leansim/reports/staggered-proofs-report.html">Kamil's staggered-proofs report</a>; the gossip validation of today's <code>beacon_aggregate_and_proof</code> topic. The 2 December transcript has Sukun asking how to cut WOOF's duplicates and Kamil answering that a 0 ms push window makes it announce and pull with chunks: that is row 4.</p>
+</section>
+
+<section class="pq" id="results" aria-labelledby="resultsH">
+<h2 id="resultsH">What the real simulations found</h2>
+<p class="pq-callout">These numbers are quoted from the authors' own simulations, with their dates. They are not this page's: the advanced simulator below is a small model, and its numbers are illustrative.</p>
+<h3>Kamil Salakhiev, <a href="https://kamilsa.github.io/leansim/reports/staggered-proofs-report.html">Broadcasting staggered committee proofs</a> (updated 3 December 2026)</h3>
+<p>leansim at de765e5 on Shadow: 3,713 hosts in 16 countries, 671 supernodes at 1 Gbps and 3,042 nodes at 50 Mbps up and 100 down. 16 committees of 4 aggregators, 200,000-byte proofs, the aggregator at position p broadcasting at 7.2 + 0.6 p s into the slot. One run per row, seed 42. Seconds from position 0's broadcast until 95% of hosts hold k proofs of every committee:</p>
+<div class="pq-wrap"><table>
+<tr><th></th><th class="num">1 proof</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">Last host, 4</th><th class="num">MB sent per host</th></tr>
+<tr><td>WOOF as is</td><td class="num">2.88</td><td class="num">3.22</td><td class="num">3.41</td><td class="num">3.77</td><td class="num">4.07</td><td class="num">22.9</td></tr>
+<tr><td>WOOF, requests and pushes ordered</td><td class="num">1.54</td><td class="num">2.55</td><td class="num">3.65</td><td class="num">4.08</td><td class="num">5.55</td><td class="num">21.6</td></tr>
+<tr><td>Segmented announce and pull</td><td class="num">1.47</td><td class="num">2.28</td><td class="num">2.86</td><td class="num">3.25</td><td class="num">3.73</td><td class="num">15.5</td></tr>
+<tr><td>Segmented announce and pull, ordered requests</td><td class="num">1.34</td><td class="num">2.15</td><td class="num">3.49</td><td class="num">4.03</td><td class="num">5.60</td><td class="num">15.7</td></tr>
+<tr><td>Announce and pull on Waggle</td><td class="num">1.93</td><td class="num">2.59</td><td class="num">3.15</td><td class="num">3.95</td><td class="num">5.28</td><td class="num">12.8</td></tr>
+</table></div>
+<p class="pq-note">One copy of every proof at every host is 12.8 MB. WOOF and the segmented rows send the 2,400-byte signature with a host's first pieces of a proof: 5.4% of the segmented row's bytes and 9.2% of WOOF as is. Announce and pull sends no signature. Relays not pushing and the request delay at 0 changed together, so the report cannot say which made the difference.</p>
+<p>With 38 hosts (1%), none of them an aggregator, withholding or crashing 1 s after position 0, over the hosts that did neither (95th percentile, seconds, 1 proof / 4 proofs):</p>
+<div class="pq-wrap"><table>
+<tr><th></th><th class="num">No faults</th><th class="num">1% withholding</th><th class="num">1% crashing</th></tr>
+<tr><td>WOOF as is</td><td class="num">2.88 / 3.77</td><td class="num">2.91 / 3.84</td><td class="num">2.87 / 3.99</td></tr>
+<tr><td>WOOF, requests and pushes ordered</td><td class="num">1.54 / 4.08</td><td class="num">1.91 / 4.51</td><td class="num">1.78 / 4.08</td></tr>
+<tr><td>Segmented announce and pull</td><td class="num">1.47 / 3.25</td><td class="num">1.73 / 3.48</td><td class="num">1.60 / 3.28</td></tr>
+<tr><td>Segmented announce and pull, ordered requests</td><td class="num">1.34 / 4.03</td><td class="num">1.64 / 4.52</td><td class="num">1.41 / 4.06</td></tr>
+<tr><td>Announce and pull on Waggle, 1 s timeout</td><td class="num">1.86 / 3.80</td><td class="num">2.04 / 4.08</td><td class="num">1.86 / 3.83</td></tr>
+</table></div>
+<p class="pq-note">Every host that neither withheld nor crashed held all four proofs of every committee in every row. The report has no gossipsub row.</p>
+<h3>Nashatyrev, <a href="https://github.com/Nashatyrev/jvm-libp2p/blob/waggle-proof-broadcast-vs-gossip/proof-propagation-summary.md">leanVM proof propagation: gossip, Woof, announce and pull</a> (1 December 2026)</h3>
+<p>His jvm-libp2p simulator with QUIC through quiche, 1,000 hosts with about 34 connections each, beside Kamil's simulator at 3,713 hosts. 16 committees of 4 proofs of 200,000 bytes released at once, not staggered, after a warm-up round. Seconds until a host holds a complete proof of every committee, p50 / p95, and in brackets the bytes written per host as copies of every proof:</p>
+<div class="pq-wrap"><table>
+<tr><th></th><th class="num">His simulator</th><th class="num">Kamil's simulator</th></tr>
+<tr><td>Gossip, D = 8</td><td class="num">1.33 / 2.30 (×4.1-4.2)</td><td class="num">1.67 / 3.17 (×6.7)</td></tr>
+<tr><td>Gossip, D = 4</td><td class="num">1.73 / 2.83 (×3.8)</td><td class="num">1.77 / 3.14</td></tr>
+<tr><td>Rust GossipSub tuned, D = 8</td><td class="num"></td><td class="num">1.36 / 2.38 (×3.0)</td></tr>
+<tr><td>Woof, tuned</td><td class="num">2.17 / 2.70 (×1.27)</td><td class="num">2.43 / 2.87 (×1.68-1.81)</td></tr>
+<tr><td>Announce and pull, a stream per request</td><td class="num">1.95 / 2.89 (×1.00)</td><td class="num">1.43 / 2.03 (×1.00)</td></tr>
+<tr><td>Same, 0-RTT negotiation</td><td class="num">1.42 / 2.34 (×1.00)</td><td class="num"></td></tr>
+<tr><td>Same, proofs one after another</td><td class="num">1.37 / 2.17 (×1.00)</td><td class="num"></td></tr>
+<tr><td>Waggle topics</td><td class="num">1.32 / 1.99 (×1.00)</td><td class="num"></td></tr>
+<tr><td>Same, control at urgency 2</td><td class="num">1.29 / 1.94 (×1.00)</td><td class="num"></td></tr>
+</table></div>
+<p class="pq-note">"Rust GossipSub tuned" is Kamil's gossip with two patches to rust-libp2p: back-pressure, which lets IDONTWANT drop queued forwards, and grafting up to D. "Woof, tuned" adds one announcement clock per node, batched writes and a send queue of 4 messages. These gossip rows are the only gossipsub numbers for proofs here, and they are for proofs released at once.</p>
+</section>
+
 <section class="adv" id="adv" aria-labelledby="advH">
 <style>
 .adv{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--q1:#cde2fb;--q2:#9ec5f4;--q3:#6da7ec;--q4:#3987e5;--qd:#184f95;--good:#2f6b12;--bad:#b42318;
@@ -434,6 +751,9 @@ margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
 <p class="lede">Csaba Kiraly's specification builds SEACAST from 17 small mechanisms he calls cards. Here all of them run on a network of a few hundred nodes, with real link speeds and latencies. Switch any card off and see what it costs.</p>
 <details class="adv-open" id="advD">
 <summary>Open the advanced simulator</summary>
+<div class="adv-presets adv-modes" role="group" aria-label="Workload"><span>Workload</span>
+<button type="button" data-mode="payload" aria-pressed="true">1 MiB payload: SEACAST and its cards</button><button type="button" data-mode="proofs" aria-pressed="false">PQ proofs: WOOF and the other candidates</button>
+</div>
 <div class="adv-row">
 <label>Network <select id="aNet"></select></label>
 <label>Nodes <select id="aN"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option></select></label>
@@ -441,24 +761,35 @@ margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
 <button id="aSeed" type="button">New network</button>
 <span id="aSeedL"></span>
 </div>
+<div class="adv-row" id="aProofRow" hidden>
+<label>Protocol <select id="aProto"><option value="gossip">gossipsub, full proofs</option><option value="woof-draft">WOOF, first draft (250 ms push window)</option><option value="woof-v1" selected>WOOF v1: segmented announce and pull</option><option value="ap">Whole-proof announce and pull</option></select></label>
+<label>Faults <select id="aFaults"><option value="none" selected>None</option><option value="withhold">1% of hosts withhold</option><option value="crash">1% of hosts crash at 1 s</option></select></label>
+</div>
 <p class="adv-netnote" id="aNetNote"></p>
 <div class="adv-block">
 <div class="adv-stats adv-dim" id="aStats">
-<div class="adv-tile"><div class="adv-tile-l">Half the nodes have it</div><div class="adv-tile-v" id="aV50">-</div><div class="adv-tile-d" id="aD50"></div></div>
-<div class="adv-tile"><div class="adv-tile-l">99% of nodes have it</div><div class="adv-tile-v" id="aV99">-</div><div class="adv-tile-d" id="aD99"></div></div>
-<div class="adv-tile"><div class="adv-tile-l">Received per node</div><div class="adv-tile-v" id="aVrx">-</div><div class="adv-tile-d" id="aDrx"></div></div>
-<div class="adv-tile"><div class="adv-tile-l">Sent by the builder</div><div class="adv-tile-v" id="aVsrc">-</div><div class="adv-tile-d" id="aDsrc"></div></div>
+<div class="adv-tile"><div class="adv-tile-l" id="aL50">Half the nodes have it</div><div class="adv-tile-v" id="aV50">-</div><div class="adv-tile-d" id="aD50"></div></div>
+<div class="adv-tile"><div class="adv-tile-l" id="aL99">99% of nodes have it</div><div class="adv-tile-v" id="aV99">-</div><div class="adv-tile-d" id="aD99"></div></div>
+<div class="adv-tile"><div class="adv-tile-l" id="aLrx">Received per node</div><div class="adv-tile-v" id="aVrx">-</div><div class="adv-tile-d" id="aDrx"></div></div>
+<div class="adv-tile"><div class="adv-tile-l" id="aLsrc">Sent by the builder</div><div class="adv-tile-v" id="aVsrc">-</div><div class="adv-tile-d" id="aDsrc"></div></div>
 </div>
 <p class="adv-status" id="aStatus" aria-live="polite"></p>
+<div id="aProofBox" hidden>
+<h3>The protocol</h3>
+<p class="adv-hint" id="aProtoNote"></p>
+<div class="adv-tablewrap"><table id="aParams"></table></div>
+</div>
+<div id="aCardsBox">
 <h3>The cards</h3>
-<div class="adv-presets" role="group" aria-label="Card presets"><span>Presets</span>
+<div class="adv-presets" id="aPresets" role="group" aria-label="Card presets"><span>Presets</span>
 <button type="button" data-tier="0">Card 0</button><button type="button" data-tier="1">Tier 1</button><button type="button" data-tier="2">Tier 2</button><button type="button" data-tier="3">Tier 3</button><button type="button" data-tier="4">Tier 4: every card</button>
 </div>
 <p class="adv-hint" id="aHint0" hidden>Card 1 is off, so the payload travels whole as one gossip message, as it does today (card 0). Only card 15 still has something to act on.</p>
 <div class="adv-groups" id="aGroups"></div>
 </div>
+</div>
 <div class="adv-sec adv-dim">
-<h3>The network as the payload spreads</h3>
+<h3 id="aMapH">The network as the payload spreads</h3>
 <div class="adv-readout"><span id="aT"></span><span id="aDone"></span></div>
 <div class="adv-canvas"><canvas id="aCv" role="img" aria-label="Map of the simulated nodes, grouped by region, colored by how much of the payload each holds"></canvas><div class="adv-tip" id="aMapTip" hidden></div></div>
 <div class="adv-play">
@@ -467,22 +798,24 @@ margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
 <select id="aSpeed" aria-label="Playback speed"><option value="0.1">Slow, 1/10</option><option value="0.25" selected>Slow, 1/4</option><option value="1">Real time</option></select>
 </div>
 <div class="adv-legend" aria-hidden="true">
-<span><span class="adv-sw" style="border:1.5px solid var(--border-strong)"></span>No chunks yet</span>
+<span><span class="adv-sw" style="border:1.5px solid var(--border-strong)"></span><span id="aLg0">No chunks yet</span></span>
 <span><span class="adv-sw" style="background:var(--q1)"></span>Under a quarter</span>
 <span><span class="adv-sw" style="background:var(--q2)"></span>Under half</span>
 <span><span class="adv-sw" style="background:var(--q3)"></span>Under three quarters</span>
 <span><span class="adv-sw" style="background:var(--q4)"></span>Almost there</span>
-<span><span class="adv-sw" style="background:var(--qd)"></span>Has the payload</span>
+<span><span class="adv-sw" style="background:var(--qd)"></span><span id="aLgD">Has the payload</span></span>
 <span>Squares: datacenter nodes</span>
+<span id="aLgF" hidden>×: a withholding or crashed host</span>
 </div>
 </div>
 <div class="adv-sec adv-dim">
-<h3>Share of nodes holding the payload, by time since the builder published</h3>
+<h3 id="aChartH">Share of nodes holding the payload, by time since the builder published</h3>
 <div class="adv-legend" id="aKey"></div>
 <div class="adv-plot"><svg id="aSvg" role="img"></svg><div class="adv-tip" id="aTip" hidden></div></div>
-<details class="adv-tbl"><summary>Show the numbers as a table</summary><div class="adv-tablewrap"><table id="aTbl"></table></div></details>
+<details class="adv-tbl"><summary>Show the numbers as a table</summary><p class="adv-hint" id="aTblCap" hidden></p><div class="adv-tablewrap"><table id="aTbl"></table></div></details>
 </div>
-<p class="note">How this works: the simulator runs the pseudocode of <code>seacast-lite.md</code> in Csaba Kiraly's <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> one event at a time, for one 1 MiB payload: 64 data chunks of about 12 KB, and with card 6 as many parity chunks. Its network is the one the spec's own toy simulator uses: home links at 50 Mbps up and 100 down, datacenter links at 1 Gbps, one-way latencies of 8 to 110 ms between five regions, 70 connections per node (35 at 100 nodes) of which 8 form the gossipsub mesh, and a 700 ms heartbeat. The carrier is gossipsub unless you pick <a href="https://github.com/sukunrt/go-waggle/blob/main/spec/waggle.md">Waggle</a>, libp2p's draft pubsub protocol for objects built from pieces: there SEACAST's own message encoding travels in Waggle's frames, as <code>seacast-bindings.md</code> §3 defines it, with the relations, heartbeat and gossip of the gossipsub path, as Csaba's <code>waggle-devnet</code> branch of Prysm runs it. Card 0 has no Waggle form and stays on gossipsub. Each card switches on and off on its own, as the toy's <code>--without</code> does, and a card whose needs are off runs without them. On the toy's recorded test cells it comes within about 10% on time and bytes. It is a model, so its numbers are not measurements. What each card does and what it costs: <a href="https://notes.ethereum.org/@cskiraly/segmented-stack-cards">Segmented payload diffusion, card by card</a>.</p>
+<p class="note" id="aNoteQ" hidden>How the proof runs work: a second simulator, on the same networks, links and carriers, runs the workload of Kamil Salakhiev's <a href="https://kamilsa.github.io/leansim/reports/staggered-proofs-report.html">staggered-proofs report</a> (3 December 2026): 16 committees of 4 aggregators, each broadcasting a 200,000-byte leanVM proof, the aggregator at position p at 0.6 p s, with no proof superseding another. His runs had 3,713 hosts with about 33 connections each; this one is scaled down to 100 or 200 hosts so that a browser can run it, with 35 or 70 connections. WOOF follows <a href="https://github.com/kamilsa/EIPs/blob/1ba46bfcd991adc2824681677fc26e7747f55cf2/EIPS/eip-8529.md">EIP-8529</a> at 1ba46bfc: 64 chunks of 3,125 bytes, the 2,843-byte signed header with a peer's first chunk, have and request bitmaps every 50 ms, requests on a 25 ms tick as his implementation makes them, rarest first, one per peer at a time, again after 550 ms. Its first draft pushed on for 250 ms after a node's first chunk and waited 100 ms to request. Whole-proof announce and pull asks the first announcer and moves on after 1 s with no proof back, as his fault runs did. gossipsub runs as card 0 does, once per proof. "Waggle" keeps a topic's messages on one stream, so announcements and requests wait behind queued pieces; "control on its own stream" lets them pass, as pq-silver and Nashatyrev's Waggle topics do. Faulty hosts are none of the aggregators, as in his runs, and are left out of the times. It is a model, not a measurement: the real numbers are in the panel above.</p>
+<p class="note" id="aNoteP">How this works: the simulator runs the pseudocode of <code>seacast-lite.md</code> in Csaba Kiraly's <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> one event at a time, for one 1 MiB payload: 64 data chunks of about 12 KB, and with card 6 as many parity chunks. Its network is the one the spec's own toy simulator uses: home links at 50 Mbps up and 100 down, datacenter links at 1 Gbps, one-way latencies of 8 to 110 ms between five regions, 70 connections per node (35 at 100 nodes) of which 8 form the gossipsub mesh, and a 700 ms heartbeat. The carrier is gossipsub unless you pick <a href="https://github.com/sukunrt/go-waggle/blob/main/spec/waggle.md">Waggle</a>, libp2p's draft pubsub protocol for objects built from pieces: there SEACAST's own message encoding travels in Waggle's frames, as <code>seacast-bindings.md</code> §3 defines it, with the relations, heartbeat and gossip of the gossipsub path, as Csaba's <code>waggle-devnet</code> branch of Prysm runs it. Card 0 has no Waggle form and stays on gossipsub. Each card switches on and off on its own, as the toy's <code>--without</code> does, and a card whose needs are off runs without them. On the toy's recorded test cells it comes within about 10% on time and bytes. It is a model, so its numbers are not measurements. What each card does and what it costs: <a href="https://notes.ethereum.org/@cskiraly/segmented-stack-cards">Segmented payload diffusion, card by card</a>.</p>
 </details>
 <script>
 // SEACAST, every card: an event-driven model of seacast-lite.md (cskiraly/seacast-spec) with each of
@@ -583,6 +916,55 @@ function seacastAdvanced() {
     return on;
   }
 
+  // The network (toy/scenario.py): five regions and their latencies, a near-uniform random regular
+  // graph of connections, and a gossipsub mesh of D within it. Both simulators build it from the
+  // same seed with the same draws, so a seed names one network.
+  function buildNet(n, degree, seed, rng) {
+    const ri = k => Math.floor(rng() * k);
+    const region = new Int8Array(n);
+    for (let i = 0; i < n; i++) {
+      let r = hash32(seed, i, 0x9E01) % 100, k = 0;
+      while (r >= REGION_W[k]) { r -= REGION_W[k]; k++; }
+      region[i] = k;
+    }
+    const latency = (a, b) => {
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const f = 0.8 + 0.4 * (hash32(seed, lo, hi) % 1024) / 1024;
+      return BASE_MS[region[a]][region[b]] * f / 1000;
+    };
+    let deg = Math.min(degree || 70, n - 1);
+    if ((deg & 1) && (n & 1)) deg--;
+    const adj = Array.from({ length: n }, () => new Set());
+    {
+      const half = deg >> 1;
+      for (let i = 0; i < n; i++) for (let k = 1; k <= half; k++) { const j = (i + k) % n; adj[i].add(j); adj[j].add(i); }
+      if (deg & 1) for (let i = 0; i < n / 2; i++) { const j = i + n / 2; adj[i].add(j); adj[j].add(i); }
+      const edges = [];
+      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
+      const E = edges.length, swaps = E * 6;
+      for (let s = 0; s < swaps; s++) {           // degree-preserving swaps: a near-uniform regular graph
+        const e1 = edges[ri(E)], e2 = edges[ri(E)];
+        const a = e1[0], b = e1[1];
+        let c = e2[0], d = e2[1];
+        if (rng() < 0.5) { const t = c; c = d; d = t; }
+        if (a === c || a === d || b === c || b === d || adj[a].has(d) || adj[c].has(b)) continue;
+        adj[a].delete(b); adj[b].delete(a); adj[c].delete(d); adj[d].delete(c);
+        adj[a].add(d); adj[d].add(a); adj[c].add(b); adj[b].add(c);
+        e1[0] = a; e1[1] = d; e2[0] = c; e2[1] = b;
+      }
+    }
+    const meshDeg = new Int32Array(n), inMesh = new Set();
+    {
+      const edges = [];
+      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
+      for (let i = edges.length - 1; i > 0; i--) { const j = ri(i + 1); const t = edges[i]; edges[i] = edges[j]; edges[j] = t; }
+      const D = Math.min(C.D, deg);
+      for (const [a, b] of edges) if (meshDeg[a] < D && meshDeg[b] < D) { meshDeg[a]++; meshDeg[b]++; inMesh.add(a * n + b); }
+    }
+    const isMeshEdge = (a, b) => inMesh.has(Math.min(a, b) * n + Math.max(a, b));
+    return { region, latency, adj, isMeshEdge, deg };
+  }
+
   function simulate(opt) {
     const on = cardSet(opt.cards || []);
     const n = Math.max(10, opt.n | 0), seed = (opt.seed >>> 0) || 1;
@@ -645,47 +1027,7 @@ function seacastAdvanced() {
     }
 
     // ---- the network (toy/scenario.py)
-    const region = new Int8Array(n);
-    for (let i = 0; i < n; i++) {
-      let r = hash32(seed, i, 0x9E01) % 100, k = 0;
-      while (r >= REGION_W[k]) { r -= REGION_W[k]; k++; }
-      region[i] = k;
-    }
-    const latency = (a, b) => {
-      const lo = Math.min(a, b), hi = Math.max(a, b);
-      const f = 0.8 + 0.4 * (hash32(seed, lo, hi) % 1024) / 1024;
-      return BASE_MS[region[a]][region[b]] * f / 1000;
-    };
-    let deg = Math.min(opt.degree || 70, n - 1);
-    if ((deg & 1) && (n & 1)) deg--;
-    const adj = Array.from({ length: n }, () => new Set());
-    {
-      const half = deg >> 1;
-      for (let i = 0; i < n; i++) for (let k = 1; k <= half; k++) { const j = (i + k) % n; adj[i].add(j); adj[j].add(i); }
-      if (deg & 1) for (let i = 0; i < n / 2; i++) { const j = i + n / 2; adj[i].add(j); adj[j].add(i); }
-      const edges = [];
-      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
-      const E = edges.length, swaps = E * 6;
-      for (let s = 0; s < swaps; s++) {           // degree-preserving swaps: a near-uniform regular graph
-        const e1 = edges[ri(E)], e2 = edges[ri(E)];
-        const a = e1[0], b = e1[1];
-        let c = e2[0], d = e2[1];
-        if (rng() < 0.5) { const t = c; c = d; d = t; }
-        if (a === c || a === d || b === c || b === d || adj[a].has(d) || adj[c].has(b)) continue;
-        adj[a].delete(b); adj[b].delete(a); adj[c].delete(d); adj[d].delete(c);
-        adj[a].add(d); adj[d].add(a); adj[c].add(b); adj[b].add(c);
-        e1[0] = a; e1[1] = d; e2[0] = c; e2[1] = b;
-      }
-    }
-    const meshDeg = new Int32Array(n), inMesh = new Set();
-    {
-      const edges = [];
-      for (let i = 0; i < n; i++) for (const j of adj[i]) if (i < j) edges.push([i, j]);
-      shuffle(edges);
-      const D = Math.min(C.D, deg);
-      for (const [a, b] of edges) if (meshDeg[a] < D && meshDeg[b] < D) { meshDeg[a]++; meshDeg[b]++; inMesh.add(a * n + b); }
-    }
-    const isMeshEdge = (a, b) => inMesh.has(Math.min(a, b) * n + Math.max(a, b));
+    const { region, latency, adj, isMeshEdge } = buildNet(n, opt.degree, seed, rng);
 
     const dcCount = Math.floor(net.dcPct * (n - 1) / 100);
     const nodes = new Array(n);
@@ -1328,7 +1670,459 @@ function seacastAdvanced() {
     };
   }
 
-  return { simulate, C, NEEDS, TIERS, NETS, cardSet };
+  // ---- PQ proof broadcast: the candidates around EIP-8529 (WOOF), on the same networks and link
+  // model as simulate(). The workload is Kamil's staggered run (leansim de765e5, 3 Dec 2026):
+  // committees of four aggregators, each broadcasting a 200,000-byte leanVM proof, the aggregator at
+  // position p at 0.6 p s. The protocols:
+  //   gossip      stock gossipsub v1.2 with full proofs: the mesh, IDONTWANT, heartbeat IHAVE/IWANT
+  //   woof-draft  EIP-8529 as first drafted (5e9964d): PUSH_PHASE 250 ms, REQUEST_DELAY 100 ms
+  //   woof-v1     EIP-8529 at 1ba46bfc: PUSH_PHASE 0, REQUEST_DELAY 0, segmented announce and pull
+  //   ap          announce and pull of the whole proof on Waggle (leansim's announce_pull_waggle)
+  const PQ = {
+    PROOF: 200000, CHUNKS: 64, HEADER: 2843, AGG_ID: 48, META: 16, INCLUSION: 6 * 32,
+    PUSH_PEERS: 2, ANNOUNCE_INTERVAL: 0.050, REQUEST_TICK: 0.025, REQUEST_TIMEOUT: 0.500, PER_BYTE: 16e-6,
+    STAGGER: 0.6, AGGREGATORS: 4, COMMITTEES: 16, AP_TIMEOUT: 1.0, CRASH_AT: 1.0,
+  };
+  const PROTOS = {
+    gossip: { pushPhase: 0, requestDelay: 0 },
+    'woof-draft': { pushPhase: 0.250, requestDelay: 0.100 },
+    'woof-v1': { pushPhase: 0, requestDelay: 0 },
+    ap: { pushPhase: 0, requestDelay: 0 },
+  };
+
+  function simulateProofs(opt) {
+    const proto = PROTOS[opt.proto] ? opt.proto : 'woof-v1', PR = PROTOS[proto];
+    const gossip = proto === 'gossip', woof = proto === 'woof-draft' || proto === 'woof-v1', ap = proto === 'ap';
+    const n = Math.max(10, opt.n | 0), seed = (opt.seed >>> 0) || 1;
+    const net = NETS[opt.net] || NETS.home;
+    const { region, latency, adj, isMeshEdge } = buildNet(n, opt.degree, seed, makeRng(seed ^ 0x5EACA57));
+    const prng = makeRng(seed ^ 0x9F00F);                      // this run's own draws, after the network
+    const ri = k => Math.floor(prng() * k);
+    const split = !gossip && opt.wire === 'waggle-split';      // control on a stream of its own
+    const Cm = Math.max(1, (opt.committees | 0) || PQ.COMMITTEES), P = Cm * PQ.AGGREGATORS;
+    const frameDt = opt.frameDt || 0.02, horizon = opt.horizon || 20;
+
+    // ---- sizes: EIP-8529's Messages section on Waggle; gossipsub's binding for the full proof
+    const uv = x => (x < 128 ? 1 : x < 16384 ? 2 : 3);
+    const fld = len => 1 + uv(len) + len;                       // a protobuf bytes field
+    const wag = (meta, pieces) => { const s = fld(PQ.AGG_ID) + (meta ? fld(meta) : 0) + (pieces ? fld(pieces) : 0); return uv(s) + s; };
+    const snappy = len => len + uv(len) + 3;                      // incompressible bytes: one literal run
+    const CHUNK = Math.ceil(PQ.PROOF / PQ.CHUNKS);              // 3,125 bytes
+    const PIECE = 8 + 1 + 4 + PQ.INCLUSION + CHUNK;               // AggregatePiece: two offsets, then the ProofChunk
+    const MSG_CHUNK = wag(0, snappy(PIECE));
+    const MSG_CHUNK_H = wag(0, snappy(PIECE + 4 + PQ.HEADER));   // with the SignedAggregateHeader
+    const MSG_META = wag(PQ.META, 0);                            // a ProofChunkMetadata: have and request
+    const FULL = PQ.HEADER - 32 + 4 + PQ.PROOF;                   // SignedAggregateAndProof: the proof in place of the root
+    const MSG_FULL_GS = FULL + FIELD + TOPIC + FIELD, MSG_FULL_W = wag(0, snappy(FULL));
+    const GS_IDW = FIELD + FIELD + 20 + FRAME;
+    const gsIds = k => FIELD + FIELD + TOPIC + k * (FIELD + 20) + FRAME, gsWant = k => FIELD + k * (FIELD + 20) + FRAME;
+
+    // ---- the nodes, the aggregators and the faulty hosts
+    const dcCount = Math.floor(net.dcPct * (n - 1) / 100);
+    const nodes = new Array(n);
+    for (let i = 0; i < n; i++) {
+      let link = HOME, dc = false;
+      if (i >= 1 && i <= dcCount) { link = DC; dc = true; }
+      if (i === 0 && net.builderUp) { link = { up: net.builderUp, down: net.builderUp }; dc = true; }
+      nodes[i] = { id: i, region: region[i], dc, up: link.up / 8, down: link.down / 8, peers: [], mesh: [], nonMesh: [],
+        act: [], V: 0, vt: 0, ver: 0, downBusy: 0, tx: 0, txData: 0, hdrBytes: 0, dup: 0, fault: 0, crashed: false,
+        held: 0, agg: -1, secret: hash32(seed, i, 0xA66) };
+    }
+    for (let i = 0; i < n; i++) {
+      const nd = nodes[i];
+      for (const j of adj[i]) {
+        const ps = { id: j, k: nd.peers.length, mesh: isMeshEdge(i, j), lat: latency(i, j), back: null, q: [], qh: 0, u: [], inSvc: false, cur: null, F: 0 };
+        nd.peers.push(ps); (ps.mesh ? nd.mesh : nd.nonMesh).push(ps);
+      }
+    }
+    for (const nd of nodes) for (const ps of nd.peers) ps.back = nodes[ps.id].peers.find(q => q.id === nd.id);
+    for (const nd of nodes) {
+      const d = nd.peers.length;
+      nd.doneAt = new Float64Array(P).fill(Infinity);
+      nd.pf = new Uint8Array(P * d);                            // per aggregate and peer: flags below
+      nd.ann = Array.from({ length: P }, () => []);              // per aggregate: announcers, in order
+      if (woof) {
+        nd.hLo = new Uint32Array(P); nd.hHi = new Uint32Array(P); nd.nHave = new Uint8Array(P);
+        nd.trackAt = new Float64Array(P).fill(-1); nd.firstAt = new Float64Array(P).fill(-1);
+        nd.cnt = new Uint16Array(P * 64);                        // announcers of each chunk: rarity
+        nd.iLo = new Uint32Array(P); nd.iHi = new Uint32Array(P);// chunks with a request in flight
+        nd.reqAt = new Float64Array(P * 64).fill(-1); nd.reqFrom = new Int16Array(P * 64).fill(-1);
+        nd.lastFail = new Int16Array(P * 64).fill(-1);
+        nd.pLo = new Uint32Array(P * d); nd.pHi = new Uint32Array(P * d);   // chunks the peer is known to hold
+        nd.sLo = new Uint32Array(P * d); nd.sHi = new Uint32Array(P * d);   // chunks sent to the peer: never twice
+        nd.out = new Int8Array(P * d).fill(-1);                  // the chunk requested of the peer, if any
+        nd.annDirty = new Uint8Array(P); nd.annList = []; nd.annArmed = false; nd.annPhase = prng() * PQ.ANNOUNCE_INTERVAL;
+        nd.reqDirty = new Uint8Array(P); nd.reqList = []; nd.reqArmed = false; nd.reqPhase = prng() * PQ.REQUEST_TICK;
+      } else {
+        nd.has = new Uint8Array(P);
+        if (gossip) { nd.hbIn = new Int32Array(P).fill(-1000); nd.hb = 0; nd.served = new Uint8Array(P * d); }
+        if (ap) { nd.fetchFrom = new Int16Array(P).fill(-1); nd.fetchAt = new Float64Array(P); nd.resp = new Array(P).fill(null); }
+      }
+    }
+    const HDR = 1, OUT = 2, ANN = 4, DW = 8, ASKED = 16, SENT = 32, TRIED = 64;
+    const perm = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const j = ri(i + 1); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+    const aggNode = new Int32Array(P);                           // aggregate a = position * committees + committee
+    for (let a = 0; a < P; a++) { aggNode[a] = perm[a % n]; if (nodes[perm[a % n]].agg < 0) nodes[perm[a % n]].agg = a; }
+    const faults = opt.faults === 'withhold' ? 1 : opt.faults === 'crash' ? 2 : 0;
+    const faulty = [];
+    if (faults) for (let i = P; i < n && faulty.length < Math.max(1, Math.round(0.01 * n)); i++) { nodes[perm[i]].fault = faults; faulty.push(perm[i]); }
+
+    // ---- the clock and the links (simulate()'s model: processor sharing up, a fluid FIFO down)
+    const heap = new Heap();
+    let seq = 0, now = 0, events = 0;
+    const at = (t, k, a, b, c, d) => heap.push({ t, s: seq++, k, a, b, c, d });
+    const PS_DONE = 0, ARRIVE = 1, DELIVER = 2, RELEASE = 3, ANN_TICK = 4, REQ_TICK = 5, REQ_TO = 6, HB = 7, AP_TO = 8, CRASH = 9, SAMPLE = 10;
+    function psAdvance(nd) { const k = nd.act.length; if (k) nd.V += (now - nd.vt) * nd.up / k; nd.vt = now; }
+    function psReschedule(nd) {
+      nd.ver++;
+      if (!nd.act.length) return;
+      let mf = Infinity;
+      for (const ps of nd.act) if (ps.F < mf) mf = ps.F;
+      at(now + Math.max(0, (mf - nd.V) * nd.act.length / nd.up), PS_DONE, nd, nd.ver);
+    }
+    function send(nd, ps, e) {
+      if (nd.crashed) return;
+      nd.tx += e.data + e.ctrl; nd.txData += e.data;
+      at(now + ps.lat, ARRIVE, nodes[ps.id], ps.back, e);
+    }
+    function pump(nd, ps, resched) {                             // one entry at a time on the stream (§7.3)
+      for (;;) {
+        if (ps.inSvc || nd.crashed) return;
+        const e = ps.u.length ? ps.u.shift() : (ps.qh < ps.q.length ? ps.q[ps.qh++] : null);
+        if (!e) { ps.q.length = 0; ps.qh = 0; return; }
+        if (e.data === 0) { send(nd, ps, e); continue; }
+        e.started = now;                                         // its bytes start to flow
+        psAdvance(nd); ps.F = nd.V + e.data + e.ctrl; ps.inSvc = true; ps.cur = e; nd.act.push(ps);
+        if (resched) psReschedule(nd);
+        return;
+      }
+    }
+    function psDone(nd, ver) {
+      if (ver !== nd.ver) return;
+      psAdvance(nd);
+      let mf = Infinity;
+      for (const ps of nd.act) if (ps.F < mf) mf = ps.F;
+      if (nd.V < mf) nd.V = mf;
+      const tol = 1e-9 * nd.V + 1e-6, done = [];
+      for (let k = nd.act.length - 1; k >= 0; k--) {
+        const ps = nd.act[k];
+        if (ps.F <= nd.V + tol) { nd.act[k] = nd.act[nd.act.length - 1]; nd.act.pop(); done.push(ps); }
+      }
+      for (const ps of done) { const e = ps.cur; ps.cur = null; ps.inSvc = false; send(nd, ps, e); pump(nd, ps, false); }
+      psReschedule(nd);
+    }
+    function enqueue(nd, ps, e, urgent) {
+      if (nd.crashed) return;
+      if (e.data === 0 && split) { send(nd, ps, e); return; }   // the control stream never waits for a piece
+      (urgent ? ps.u : ps.q).push(e);
+      if (!ps.inSvc) pump(nd, ps, true);
+    }
+    const pending = ps => ps.q.length - ps.qh + ps.u.length + (ps.inSvc ? 1 : 0);
+    function arrive(dst, ps, e) {
+      const s = (e.data + e.ctrl) / dst.down;
+      dst.downBusy = Math.max(dst.downBusy, now - s) + s;
+      if (dst.downBusy <= now) deliver(dst, ps, e); else at(dst.downBusy, DELIVER, dst, ps, e);
+    }
+    let doneHosts = 0;
+    const goodHosts = n - (faults ? faulty.length : 0);
+    function complete(nd, a) {
+      nd.doneAt[a] = now; nd.held++;
+      if (nd.held === P && !nd.fault) doneHosts++;
+    }
+
+    // ---- WOOF (EIP-8529 Dissemination)
+    const bitIn = (lo, hi, i) => (i < 32 ? (lo >>> i) & 1 : (hi >>> (i - 32)) & 1);
+    function track(nd, a) { if (nd.trackAt[a] < 0) nd.trackAt[a] = now; }
+    function nextTick(from, phase, period) { let t = phase + Math.ceil((from - phase) / period) * period; if (t < from) t += period; return t; }
+    function markAnn(nd, a) {
+      if (!nd.annDirty[a]) { nd.annDirty[a] = 1; nd.annList.push(a); }
+      if (!nd.annArmed) { nd.annArmed = true; at(nextTick(now, nd.annPhase, PQ.ANNOUNCE_INTERVAL), ANN_TICK, nd); }
+    }
+    function markReq(nd, a, when) {                              // requests go out on the node's 25 ms tick
+      if (!nd.reqDirty[a]) { nd.reqDirty[a] = 1; nd.reqList.push(a); }
+      if (!nd.reqArmed) { nd.reqArmed = true; at(nextTick(Math.max(now, when || 0), nd.reqPhase, PQ.REQUEST_TICK), REQ_TICK, nd); }
+    }
+    function annTick(nd) {                                       // one announcement clock per node
+      nd.annArmed = false;
+      if (nd.crashed || !nd.annList.length) return;
+      const b = nd.annList.map(a => [a, nd.hLo[a], nd.hHi[a]]);
+      for (const a of nd.annList) nd.annDirty[a] = 0;
+      nd.annList = [];
+      for (const ps of nd.peers) enqueue(nd, ps, { k: 'ann', b, data: 0, ctrl: MSG_META * b.length });
+    }
+    function setPeerHas(nd, pi, i) { if (i < 32) nd.pLo[pi] |= (1 << i) >>> 0; else nd.pHi[pi] |= (1 << (i - 32)) >>> 0; }
+    function sendChunk(nd, ps, a, i) {
+      const pi = a * nd.peers.length + ps.k;
+      const hdr = !(nd.pf[pi] & HDR);                            // the header goes with the first chunk to a peer
+      nd.pf[pi] |= HDR | SENT; setPeerHas(nd, pi, i);
+      if (i < 32) nd.sLo[pi] |= (1 << i) >>> 0; else nd.sHi[pi] |= (1 << (i - 32)) >>> 0;
+      if (hdr) nd.hdrBytes += MSG_CHUNK_H - MSG_CHUNK;
+      enqueue(nd, ps, { k: 'chunk', a, i, hdr, data: hdr ? MSG_CHUNK_H : MSG_CHUNK, ctrl: 0 });
+    }
+    function push(nd, a, i, except) {                            // PUSH_PEERS peers, fewest pending messages first
+      const d = nd.peers.length, base = a * d;
+      let b1 = -1, b2 = -1, k1 = Infinity, k2 = Infinity;
+      for (let k = 0; k < d; k++) {
+        if (k === except || bitIn(nd.pLo[base + k], nd.pHi[base + k], i)) continue;
+        const ps = nd.peers[k];
+        const key = pending(ps) * 4294967296 + (4294967295 - hash32(nd.secret, a * 64 + i, ps.id));
+        if (key < k1) { b2 = b1; k2 = k1; b1 = k; k1 = key; } else if (key < k2) { b2 = k; k2 = key; }
+      }
+      if (b1 >= 0) sendChunk(nd, nd.peers[b1], a, i);
+      if (b2 >= 0 && PQ.PUSH_PEERS > 1) sendChunk(nd, nd.peers[b2], a, i);
+    }
+    function woofChunk(nd, ps, e) {
+      const a = e.a, i = e.i, d = nd.peers.length, pi = a * d + ps.k, cb = a * 64;
+      track(nd, a);
+      if (nd.nHave[a] === 0 && !e.hdr) return;                  // no header to verify it against: ignored
+      setPeerHas(nd, pi, i); nd.pf[pi] |= HDR;
+      if (nd.out[pi] === i) { nd.out[pi] = -1; nd.pf[pi] &= ~OUT; markReq(nd, a); }
+      if (bitIn(nd.hLo[a], nd.hHi[a], i)) { nd.dup++; return; }
+      if (i < 32) { nd.hLo[a] |= (1 << i) >>> 0; nd.iLo[a] &= ~(1 << i); } else { nd.hHi[a] |= (1 << (i - 32)) >>> 0; nd.iHi[a] &= ~(1 << (i - 32)); }
+      nd.reqAt[cb + i] = -1;
+      if (++nd.nHave[a] === 1) nd.firstAt[a] = now;
+      markAnn(nd, a);
+      if (PR.pushPhase > 0 && now - nd.firstAt[a] < PR.pushPhase && !nd.fault) push(nd, a, i, ps.k);
+      if (nd.nHave[a] === 64) complete(nd, a); else markReq(nd, a);
+    }
+    function woofHave(nd, ps, a, lo, hi) {
+      track(nd, a);
+      if (!(lo | hi)) return;
+      const pi = a * nd.peers.length + ps.k, cb = a * 64;
+      nd.pf[pi] |= HDR;                                          // a non-empty have stands for the header
+      if (!(nd.pf[pi] & ANN)) { nd.pf[pi] |= ANN; nd.ann[a].push(ps.k); }
+      const nLo = (lo & ~nd.pLo[pi]) >>> 0, nHi = (hi & ~nd.pHi[pi]) >>> 0;
+      if (!(nLo | nHi)) return;
+      nd.pLo[pi] |= nLo; nd.pHi[pi] |= nHi;
+      for (let x = nLo; x; x &= x - 1) nd.cnt[cb + 31 - Math.clz32(x & -x)]++;
+      for (let x = nHi; x; x &= x - 1) nd.cnt[cb + 63 - Math.clz32(x & -x)]++;
+      if ((nLo & ~nd.hLo[a]) | (nHi & ~nd.hHi[a])) markReq(nd, a);
+    }
+    function reqTick(nd) {
+      nd.reqArmed = false;
+      if (nd.crashed) return;
+      const list = nd.reqList; nd.reqList = [];
+      let later = Infinity;
+      const keep = [];
+      for (const a of list) {
+        nd.reqDirty[a] = 0;
+        if (nd.nHave[a] === 64) continue;
+        const ready = nd.trackAt[a] + PR.requestDelay;
+        if (now + 1e-9 < ready) { keep.push(a); if (ready < later) later = ready; continue; }
+        issue(nd, a);
+      }
+      for (const a of keep) markReq(nd, a, later);
+    }
+    function issue(nd, a) {                                      // rarest first, one request per peer at a time
+      const d = nd.peers.length, base = a * d, cb = a * 64;
+      for (const k of nd.ann[a]) {
+        const pi = base + k;
+        if (nd.pf[pi] & OUT) continue;
+        const cLo = (nd.pLo[pi] & ~nd.hLo[a] & ~nd.iLo[a]) >>> 0, cHi = (nd.pHi[pi] & ~nd.hHi[a] & ~nd.iHi[a]) >>> 0;
+        if (!(cLo | cHi)) continue;
+        let best = -1, bc = Infinity, bt = 0;
+        for (let w = 0; w < 2; w++) {
+          for (let x = w ? cHi : cLo; x; x &= x - 1) {
+            const i = (w << 5) + 31 - Math.clz32(x & -x);
+            if (nd.lastFail[cb + i] === k && nd.cnt[cb + i] > 1) continue;   // timed out here: "from another peer if one announced it"
+            const c = nd.cnt[cb + i], t = hash32(nd.secret, cb + i, 7);
+            if (c < bc || (c === bc && t > bt)) { best = i; bc = c; bt = t; }
+          }
+        }
+        if (best < 0) continue;
+        const ps = nd.peers[k];
+        enqueue(nd, ps, { k: 'req', a, i: best, lo: nd.hLo[a], hi: nd.hHi[a], data: 0, ctrl: MSG_META });
+        nd.pf[pi] |= OUT; nd.out[pi] = best;
+        if (best < 32) nd.iLo[a] |= (1 << best) >>> 0; else nd.iHi[a] |= (1 << (best - 32)) >>> 0;
+        nd.reqAt[cb + best] = now; nd.reqFrom[cb + best] = k;
+        at(now + PQ.REQUEST_TIMEOUT + PQ.PER_BYTE * CHUNK, REQ_TO, nd, a, best, now);
+      }
+    }
+    function reqTimeout(nd, a, i, t0) {
+      const cb = a * 64;
+      if (nd.reqAt[cb + i] !== t0 || bitIn(nd.hLo[a], nd.hHi[a], i)) return;
+      if (i < 32) nd.iLo[a] &= ~(1 << i); else nd.iHi[a] &= ~(1 << (i - 32));
+      const k = nd.reqFrom[cb + i], pi = a * nd.peers.length + k;
+      if (nd.out[pi] === i) { nd.out[pi] = -1; nd.pf[pi] &= ~OUT; }
+      nd.lastFail[cb + i] = k; nd.reqAt[cb + i] = -1;
+      markReq(nd, a);
+    }
+    function woofReq(nd, ps, e) {
+      woofHave(nd, ps, e.a, e.lo, e.hi);
+      if (nd.fault || !bitIn(nd.hLo[e.a], nd.hHi[e.a], e.i)) return;
+      const pi = e.a * nd.peers.length + ps.k;
+      if (bitIn(nd.sLo[pi], nd.sHi[pi], e.i)) return;             // sent to this peer before: never twice
+      sendChunk(nd, ps, e.a, e.i);
+    }
+
+    // ---- gossipsub with full proofs (stock v1.2, as card 0 runs it, one message per proof)
+    function gsFull(nd, ps, a) {
+      if (nd.has[a]) { nd.dup++; return; }
+      nd.has[a] = 1; complete(nd, a); nd.hbIn[a] = nd.hb;
+      for (const q of nd.mesh) enqueue(nd, q, { k: 'idw', a, data: 0, ctrl: GS_IDW }, true);   // over 1,000 bytes
+      if (nd.fault) return;
+      const d = nd.peers.length;
+      for (const q of nd.mesh) if (q !== ps && !(nd.pf[a * d + q.k] & DW)) enqueue(nd, q, { k: 'full', a, data: MSG_FULL_GS, ctrl: FRAME });
+    }
+    function gsHeartbeat(nd) {
+      if (nd.crashed) return;
+      const ids = [], lo = nd.hb - (C.GOSSIP_WINDOWS - 1);
+      for (let a = 0; a < P; a++) if (nd.hbIn[a] >= lo) ids.push(a);
+      nd.hb++;
+      if (ids.length && nd.nonMesh.length) {
+        const el = nd.nonMesh.slice(), cnt = Math.min(el.length, Math.max(C.D_LAZY, Math.floor(C.GOSSIP_FACTOR * el.length)));
+        for (let i = 0; i < cnt; i++) {
+          const j = i + ri(el.length - i); const t = el[i]; el[i] = el[j]; el[j] = t;
+          const q = el[i], d = nd.peers.length, give = ids.filter(a => !(nd.pf[a * d + q.k] & DW));
+          if (give.length) enqueue(nd, q, { k: 'ihave', ids: give, data: 0, ctrl: gsIds(give.length) });
+        }
+      }
+      at(now + C.HEARTBEAT, HB, nd);
+    }
+    function gsIhave(nd, ps, ids) {
+      const d = nd.peers.length, want = [];
+      for (const a of ids) { const pi = a * d + ps.k; if (!nd.has[a] && !(nd.pf[pi] & ASKED)) { nd.pf[pi] |= ASKED; want.push(a); } }
+      if (want.length) enqueue(nd, ps, { k: 'iwant', ids: want, data: 0, ctrl: gsWant(want.length) });
+    }
+    function gsIwant(nd, ps, ids) {
+      if (nd.fault) return;
+      const d = nd.peers.length;
+      for (const a of ids) if (nd.has[a] && ++nd.served[a * d + ps.k] <= C.GOSSIP_RETRANSMISSION) enqueue(nd, ps, { k: 'full', a, data: MSG_FULL_GS, ctrl: FRAME });
+    }
+
+    // ---- announce and pull of the whole proof (Waggle)
+    function apAnnounceAll(nd, a) { for (const q of nd.peers) enqueue(nd, q, { k: 'apAnn', a, data: 0, ctrl: MSG_META }); }
+    function apFetch(nd, a, k) {
+      nd.pf[a * nd.peers.length + k] |= TRIED; nd.fetchFrom[a] = k; nd.fetchAt[a] = now; nd.resp[a] = null;
+      enqueue(nd, nd.peers[k], { k: 'apReq', a, data: 0, ctrl: MSG_META });
+      at(now + PQ.AP_TIMEOUT, AP_TO, nd, a, now);
+    }
+    function apAnn(nd, ps, a) {
+      if (nd.has[a]) return;
+      const pi = a * nd.peers.length + ps.k;
+      if (!(nd.pf[pi] & ANN)) { nd.pf[pi] |= ANN; nd.ann[a].push(ps.k); }
+      if (nd.fetchFrom[a] < 0) apFetch(nd, a, ps.k);             // the first announcer
+    }
+    function apTimeout(nd, a, t0) {                              // "a fetch with no proof back" moves on
+      if (nd.crashed || nd.has[a] || nd.fetchAt[a] !== t0) return;
+      const r = nd.resp[a];
+      if (r && r.started >= 0 && !r.src.crashed) { at(now + PQ.AP_TIMEOUT, AP_TO, nd, a, t0); return; }   // it is on its way
+      const d = nd.peers.length;
+      for (const k of nd.ann[a]) if (!(nd.pf[a * d + k] & TRIED)) { apFetch(nd, a, k); return; }
+      nd.fetchFrom[a] = -1;
+    }
+    function apReq(nd, ps, a) {
+      if (nd.fault || !nd.has[a]) return;
+      const pi = a * nd.peers.length + ps.k;
+      if (nd.pf[pi] & SENT) return;
+      nd.pf[pi] |= SENT;
+      const e = { k: 'apProof', a, data: MSG_FULL_W, ctrl: 0, started: -1, src: nd };
+      const asker = nodes[ps.id];
+      if (asker.fetchFrom[a] === ps.back.k) asker.resp[a] = e;   // the asker sees its answer start to arrive
+      enqueue(nd, ps, e);
+    }
+    function apProof(nd, ps, a) {
+      if (nd.has[a]) { nd.dup++; return; }
+      nd.has[a] = 1; complete(nd, a);
+      apAnnounceAll(nd, a);
+    }
+
+    function deliver(nd, ps, e) {
+      if (nd.crashed) return;
+      switch (e.k) {
+        case 'chunk': woofChunk(nd, ps, e); break;
+        case 'ann': for (const x of e.b) woofHave(nd, ps, x[0], x[1], x[2]); break;
+        case 'req': woofReq(nd, ps, e); break;
+        case 'full': gsFull(nd, ps, e.a); break;
+        case 'idw': nd.pf[e.a * nd.peers.length + ps.k] |= DW; break;
+        case 'ihave': gsIhave(nd, ps, e.ids); break;
+        case 'iwant': gsIwant(nd, ps, e.ids); break;
+        case 'apAnn': apAnn(nd, ps, e.a); break;
+        case 'apReq': apReq(nd, ps, e.a); break;
+        case 'apProof': apProof(nd, ps, e.a); break;
+      }
+    }
+    function release(a) {                                         // the aggregator broadcasts at its position
+      const nd = nodes[aggNode[a]];
+      if (nd.crashed) return;
+      if (woof) {
+        track(nd, a); nd.hLo[a] = 0xFFFFFFFF; nd.hHi[a] = 0xFFFFFFFF; nd.nHave[a] = 64; nd.firstAt[a] = now;
+        complete(nd, a); markAnn(nd, a);
+        for (let i = 0; i < PQ.CHUNKS; i++) push(nd, a, i, -1);  // PUSH_PHASE does not apply to the aggregator
+      } else if (gossip) {
+        nd.has[a] = 1; complete(nd, a); nd.hbIn[a] = nd.hb;
+        for (const q of nd.mesh) enqueue(nd, q, { k: 'full', a, data: MSG_FULL_GS, ctrl: FRAME });
+      } else {
+        nd.has[a] = 1; complete(nd, a); apAnnounceAll(nd, a);
+      }
+    }
+
+    // ---- run
+    const frames = [], prog = new Uint8Array(n);
+    function sampleFrame() {
+      for (let i = 0; i < n; i++) { const h = nodes[i].held; prog[i] = h >= P ? 255 : Math.min(254, Math.round(254 * h / P)); }
+      frames.push(prog.slice());
+    }
+    for (let a = 0; a < P; a++) at(Math.floor(a / Cm) * PQ.STAGGER, RELEASE, a);
+    if (gossip) for (const nd of nodes) at(prng() * C.HEARTBEAT, HB, nd);
+    if (faults === 2) for (const i of faulty) at(PQ.CRASH_AT, CRASH, nodes[i]);
+    if (opt.record) at(0, SAMPLE);
+    let endAt = Infinity;
+    while (heap.a.length) {
+      const ev = heap.pop();
+      if (ev.t > horizon || ev.t > endAt) break;
+      now = ev.t; events++;
+      switch (ev.k) {
+        case PS_DONE: psDone(ev.a, ev.b); break;
+        case ARRIVE: arrive(ev.a, ev.b, ev.c); break;
+        case DELIVER: deliver(ev.a, ev.b, ev.c); break;
+        case RELEASE: release(ev.a); break;
+        case ANN_TICK: annTick(ev.a); break;
+        case REQ_TICK: reqTick(ev.a); break;
+        case REQ_TO: if (!ev.a.crashed) reqTimeout(ev.a, ev.b, ev.c, ev.d); break;
+        case HB: gsHeartbeat(ev.a); break;
+        case AP_TO: apTimeout(ev.a, ev.b, ev.c); break;
+        case CRASH: ev.a.crashed = true; ev.a.act.length = 0; ev.a.ver++; break;
+        case SAMPLE: sampleFrame(); if (doneHosts < goodHosts) at(now + frameDt, SAMPLE); break;
+      }
+      if (doneHosts >= goodHosts && endAt === Infinity) endAt = now + 0.5;
+    }
+    if (opt.record) sampleFrame();
+
+    // ---- results: Kamil's metric, the time from position 0's broadcast until 95% of hosts hold k
+    // proofs of every committee (a host's own counted), and the bytes each host wrote
+    const tk = [[], [], [], []], t1 = new Array(n).fill(null), t4 = new Array(n).fill(null);
+    let tx = 0, txData = 0, hdr = 0, dup = 0;
+    for (const nd of nodes) {
+      tx += nd.tx; txData += nd.txData; hdr += nd.hdrBytes; dup += nd.dup;
+      if (nd.fault) continue;
+      const per = [0, 0, 0, 0];                                  // per k: the latest committee's k-th proof
+      for (let c = 0; c < Cm; c++) {
+        const ts = [];
+        for (let p = 0; p < PQ.AGGREGATORS; p++) ts.push(nd.doneAt[p * Cm + c]);
+        ts.sort((x, y) => x - y);
+        for (let k = 0; k < 4; k++) if (ts[k] > per[k]) per[k] = ts[k];
+      }
+      for (let k = 0; k < 4; k++) tk[k].push(per[k]);
+      t1[nd.id] = per[0]; t4[nd.id] = per[3];
+    }
+    const all = tk[3];
+    const pct = (arr, q) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.max(0, Math.ceil(q * s.length) - 1)]; };
+    return {
+      mode: 'proofs', proto, n, net: opt.net, seed, wire: gossip ? 'gossipsub' : (split ? 'waggle-split' : 'waggle'), faults: opt.faults || 'none',
+      committees: Cm, proofs: P, proofBytes: PQ.PROOF, chunkBytes: CHUNK, msgChunk: MSG_CHUNK, msgChunkHeader: MSG_CHUNK_H, msgMeta: MSG_META,
+      p95: tk.map(t => pct(t, 0.95)), p50: tk.map(t => pct(t, 0.5)), last: pct(all, 1),
+      missing: all.filter(t => !isFinite(t)).length,
+      mbPerHost: tx / n / 1e6, copies: tx / n / (P * PQ.PROOF), headerShare: tx ? hdr / tx : 0, dupPerHost: dup / n,
+      events, tEnd: Math.min(now, horizon), frameDt,
+      doneAt: t4.map(v => (v === null ? Infinity : v)), t1, t4,
+      nodes: nodes.map(nd => ({ region: nd.region, dc: nd.dc, src: false, agg: nd.agg >= 0, fault: nd.fault, mesh: [] })),
+      frames: opt.record ? frames : null,
+    };
+  }
+
+  return { simulate, simulateProofs, C, NEEDS, TIERS, NETS, cardSet, PQ, PROTOS };
 }
 (function () {
   'use strict';
@@ -1372,7 +2166,21 @@ function seacastAdvanced() {
   var REGIONS = [['Europe', 0.52], ['NA east', 0.28], ['NA west', 0.11], ['Asia', 0.81], ['Elsewhere', 0.66]];   // name, x
   var degreeOf = function (n) { return Math.min(70, Math.round(0.35 * n)); };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var st = { net: 'home', n: 200, seed: 7, wire: 'gossipsub', cards: new Set(API.TIERS[4]), speed: 0.25, cmp0: false };
+  var PNETS = [['dc20', 'Mixed: a fifth at 1 Gbps'], ['home', 'All home']];
+  var PNET_NOTE = {
+    dc20: 'A fifth of the hosts in datacenters at 1 Gbps, the rest on home links at 50 Mbps up and 100 down: close to Kamil\'s network, where 671 of 3,713 hosts run at 1 Gbps.',
+    home: 'Every host on a home link: 50 Mbps up and 100 down.'
+  };
+  var st = { mode: 'payload', net: 'home', pnet: 'dc20', n: 200, pn: 100, seed: 7, wire: 'gossipsub', pwire: 'waggle', proto: 'woof-v1', faults: 'none',
+    measure: 4, cmpG: true, cards: new Set(API.TIERS[4]), speed: 0.25, cmp0: false };
+  var PROTOS = ['gossip', 'woof-draft', 'woof-v1', 'ap'];
+  var PROTO_LABEL = { gossip: 'gossipsub, full proofs', 'woof-draft': 'WOOF, first draft', 'woof-v1': 'WOOF v1', ap: 'Whole-proof announce and pull' };
+  var PROTO_NOTE = {
+    gossip: 'Stock gossipsub v1.2, as card 0 runs it, once per proof: each aggregator publishes its whole aggregate to its 8 mesh peers; a node that receives one sends IDONTWANT to its mesh and forwards it to the mesh peers that did not; heartbeat gossip announces it to some others, which ask for it.',
+    'woof-draft': 'EIP-8529 as first drafted (5e9964d, 2 December): the aggregator pushes each chunk to 2 peers; a relay pushes each new chunk on to 2 more during the 250 ms after its first chunk of that proof; nodes announce what they hold every 50 ms and, from 100 ms after they hear of a proof, request what they lack, rarest first.',
+    'woof-v1': 'EIP-8529 at 1ba46bfc (3 December): the same pieces, signature and messages with PUSH_PHASE and REQUEST_DELAY at 0, so only the aggregator pushes. Every other node announces what it holds and pulls what it lacks: segmented announce and pull.',
+    ap: 'Announce and pull of the whole proof on Waggle: a host that holds a proof announces it to every peer; a host that lacks it asks the first announcer for the whole proof, and moves on to the next after 1 s with no proof back.'
+  };
 
   // ---- the simulator runs in a worker, or here if a worker cannot start
   function pack(r) {
@@ -1384,14 +2192,14 @@ function seacastAdvanced() {
   var worker = null, waiting = new Map(), reqId = 1;
   try {
     var src = 'var API=(' + seacastAdvanced.toString() + ')();var pack=' + pack.toString() + ';' +
-      'onmessage=function(m){var r=pack(API.simulate(m.data.opt));postMessage({id:m.data.id,r:r},r.frameBuf?[r.frameBuf.buffer]:[]);};';
+      'onmessage=function(m){var o=m.data.opt,r=pack(o.mode==="proofs"?API.simulateProofs(o):API.simulate(o));postMessage({id:m.data.id,r:r},r.frameBuf?[r.frameBuf.buffer]:[]);};';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     worker.onmessage = function (m) { var w = waiting.get(m.data.id); if (w) { waiting.delete(m.data.id); w.resolve(m.data.r); } };
     worker.onerror = function () { worker = null; waiting.forEach(function (w) { w.fallback(); }); waiting.clear(); };
   } catch (e) { worker = null; }
   function simulate(opt) {
     return new Promise(function (resolve) {
-      var fallback = function () { setTimeout(function () { resolve(pack(API.simulate(opt))); }, 30); };
+      var fallback = function () { setTimeout(function () { resolve(pack(opt.mode === 'proofs' ? API.simulateProofs(opt) : API.simulate(opt))); }, 30); };
       if (!worker) { fallback(); return; }
       var id = reqId++;
       waiting.set(id, { resolve: resolve, fallback: fallback });
@@ -1416,6 +2224,27 @@ function seacastAdvanced() {
     if (!record && inflight.has(kp)) return inflight.get(kp);
     var k = record ? kr : kp;
     var p = simulate({ n: st.n, degree: degreeOf(st.n), net: st.net, seed: st.seed, wire: wire, cards: effective(cards, wire), record: record, frameDt: 0.005 })
+      .then(function (r) {
+        cache.set(k, r); inflight.delete(k);
+        while (cache.size > 30) cache.delete(cache.keys().next().value);
+        return r;
+      });
+    inflight.set(k, p);
+    return p;
+  }
+  // The proof runs: one per protocol on the same network, carrier and faults.
+  var prefs = {};
+  var pwireOf = function (proto) { return proto === 'gossip' ? 'gossipsub' : st.pwire; };
+  var pgroupKey = function () { return ['proofs', st.pnet, st.pn, st.seed, st.pwire, st.faults].join('|'); };
+  function getProof(proto, record) {
+    var base = ['proofs', st.pnet, st.pn, st.seed, proto, pwireOf(proto), st.faults].join('|'), kr = base + '|r', kp = base + '|p';
+    if (cache.has(kr)) return Promise.resolve(cache.get(kr));
+    if (!record && cache.has(kp)) return Promise.resolve(cache.get(kp));
+    if (inflight.has(kr)) return inflight.get(kr);
+    if (!record && inflight.has(kp)) return inflight.get(kp);
+    var k = record ? kr : kp;
+    var p = simulate({ mode: 'proofs', proto: proto, n: st.pn, degree: degreeOf(st.pn), net: st.pnet, seed: st.seed, wire: pwireOf(proto),
+      faults: st.faults, record: record, frameDt: 0.02 })
       .then(function (r) {
         cache.set(k, r); inflight.delete(k);
         while (cache.size > 30) cache.delete(cache.keys().next().value);
@@ -1500,26 +2329,108 @@ function seacastAdvanced() {
     $('aHint0').hidden = seg;
     $('aHint0').textContent = 'Card 1 is off, so the payload travels whole as one gossip message, as it does today (card 0). Only card 15 still has something to act on.' +
       (st.wire !== 'gossipsub' ? ' Card 0 has no Waggle form, so it runs on gossipsub.' : '');
-    var pres = root.querySelectorAll('.adv-presets button');
+    var pres = $('aPresets').querySelectorAll('button');
     for (var i = 0; i < pres.length; i++) {
       var t = +pres[i].dataset.tier;
       pres[i].setAttribute('aria-pressed', sameSet(st.cards, API.TIERS[t]) ? 'true' : 'false');
     }
   }
-  root.querySelector('.adv-presets').addEventListener('click', function (ev) {
+  $('aPresets').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     st.cards = new Set(API.TIERS[+b.dataset.tier]); syncCards(); update();
   });
-  netSel.addEventListener('change', function () { st.net = netSel.value; update(); });
-  $('aN').addEventListener('change', function () { st.n = +$('aN').value; update(); });
-  $('aWire').addEventListener('change', function () { st.wire = $('aWire').value; syncCards(); update(); });
+  netSel.addEventListener('change', function () { if (st.mode === 'proofs') st.pnet = netSel.value; else st.net = netSel.value; update(); });
+  $('aN').addEventListener('change', function () { if (st.mode === 'proofs') st.pn = +$('aN').value; else st.n = +$('aN').value; update(); });
+  $('aWire').addEventListener('change', function () {
+    if (st.mode === 'proofs') { if (st.proto !== 'gossip') st.pwire = $('aWire').value; } else { st.wire = $('aWire').value; syncCards(); }
+    update();
+  });
+  $('aProto').addEventListener('change', function () { st.proto = $('aProto').value; fillWire(); renderProtoBox(); update(); });
+  $('aFaults').addEventListener('change', function () { st.faults = $('aFaults').value; update(); });
+  root.querySelector('.adv-modes').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || b.dataset.mode === st.mode) return;
+    setMode(b.dataset.mode); update();
+  });
+  function fillSelect(sel, opts, value) {
+    sel.textContent = '';
+    opts.forEach(function (o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; if (String(o[0]) === String(value)) e.selected = true; sel.appendChild(e); });
+    sel.disabled = opts.length < 2;
+  }
+  function fillWire() {
+    if (st.mode === 'payload') fillSelect($('aWire'), [['gossipsub', 'gossipsub'], ['waggle', 'Waggle'], ['waggle-split', 'Waggle, holdings on their own stream']], st.wire);
+    else if (st.proto === 'gossip') fillSelect($('aWire'), [['gossipsub', 'gossipsub']], 'gossipsub');
+    else fillSelect($('aWire'), [['waggle', 'Waggle'], ['waggle-split', 'Waggle, control on its own stream']], st.pwire);
+  }
+  function setMode(m) {
+    st.mode = m;
+    var pr = m === 'proofs';
+    root.querySelectorAll('.adv-modes button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.mode === m ? 'true' : 'false'); });
+    $('aProofRow').hidden = !pr; $('aProofBox').hidden = !pr; $('aCardsBox').hidden = pr;
+    $('aNoteQ').hidden = !pr; $('aNoteP').hidden = pr; $('aLgF').hidden = !pr;
+    fillSelect(netSel, pr ? PNETS : NETS, pr ? st.pnet : st.net);
+    fillSelect($('aN'), pr ? [[100, '100'], [200, '200 (slower)']] : [[100, '100'], [200, '200'], [500, '500']], pr ? st.pn : st.n);
+    fillWire();
+    $('aL50').textContent = pr ? '95% hold one proof of every committee' : 'Half the nodes have it';
+    $('aL99').textContent = pr ? '95% hold all four of every committee' : '99% of nodes have it';
+    $('aLrx').textContent = pr ? 'Last host with all four' : 'Received per node';
+    $('aLsrc').textContent = pr ? 'Sent per host' : 'Sent by the builder';
+    $('aMapH').textContent = pr ? 'The network as the proofs spread' : 'The network as the payload spreads';
+    $('aLg0').textContent = pr ? 'No proof yet' : 'No chunks yet';
+    $('aLgD').textContent = pr ? 'Holds every proof' : 'Has the payload';
+    $('aScrub').setAttribute('aria-label', pr ? 'Time since the first proofs' : 'Time since the builder published');
+    $('aSpeed').value = pr ? '1' : '0.25'; st.speed = +$('aSpeed').value;
+    if (pr) renderProtoBox();
+  }
+  function renderProtoBox() {
+    $('aProtoNote').textContent = PROTO_NOTE[st.proto];
+    var Q = API.PQ, rows;
+    if (st.proto === 'gossip') rows = [['Message', 'the whole aggregate, 202,815 bytes: the proof with the signed fields EIP-8529 sizes for a committee of 2,048'],
+      ['Mesh', '8 peers, as on today\'s topics'], ['IDONTWANT', 'to the mesh, for messages over 1,000 bytes'], ['Heartbeat gossip', 'every 700 ms, to max(6, a quarter) of the other peers']];
+    else if (st.proto === 'ap') rows = [['Proof message', 'the whole aggregate, 202,815 bytes, in one Waggle message'], ['Announcement, fetch', '69 bytes each, as WOOF\'s metadata messages'],
+      ['Fetch timeout', '1 s with no proof back, as the fault runs of the report used']];
+    else {
+      var draft = st.proto === 'woof-draft';
+      rows = [['PUSH_PEERS', String(Q.PUSH_PEERS)], ['PUSH_PHASE', draft ? '250 ms (first draft)' : '0 ms: only the aggregator pushes'],
+        ['ANNOUNCE_INTERVAL', '50 ms'], ['MAX_REQUESTS_PER_PEER', '1'], ['REQUEST_DELAY', draft ? '100 ms (first draft)' : '0 ms'],
+        ['REQUEST_TIMEOUT', '500 ms plus 16 µs per byte: 550 ms for a chunk'], ['Chunks', '64 of 3,125 bytes, each with a 192-byte inclusion proof'],
+        ['Signed header', '2,843 bytes, 2,404 of them the leanXMSS signature, sent with a peer\'s first chunk'],
+        ['Messages', 'a chunk 3,390 bytes, with the header 6,237; have or request 69 (AggregateID 48 bytes, bitmaps 16)']];
+    }
+    var tb = $('aParams'); tb.textContent = '';
+    rows.forEach(function (x) {
+      var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      a.textContent = x[0]; b.textContent = x[1]; b.style.textAlign = 'left'; b.style.whiteSpace = 'normal';
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    });
+  }
   $('aSeed').addEventListener('click', function () { st.seed = 1 + Math.floor(Math.random() * 9999); update(); });
   var timer = 0;
   function schedule() { clearTimeout(timer); timer = setTimeout(update, 160); }
 
   // ---- runs
   var cur = null, refs = {}, token = 0;
+  function updateProofs() {
+    var my = ++token, gk = pgroupKey();
+    netSel.value = st.pnet;
+    $('aNetNote').textContent = PNET_NOTE[st.pnet] + ' 64 proofs of 200,000 bytes: 16 committees of 4 aggregators; those at positions 1, 2 and 3 broadcast 0.6, 1.2 and 1.8 s after those at position 0, as in Kamil\'s staggered run.';
+    $('aSeedL').textContent = 'network #' + st.seed;
+    root.classList.add('busy');
+    $('aStatus').textContent = 'Simulating ' + st.pn + ' hosts and 64 proofs…';
+    getProof(st.proto, true).then(function (r) {
+      if (my !== token) return;
+      cur = r; root.classList.remove('busy');
+      $('aStatus').textContent = PROTO_LABEL[r.proto] + (r.wire === 'gossipsub' ? ' on gossipsub' : r.wire === 'waggle' ? ' on Waggle' : ' on Waggle, control on its own stream') +
+        ', ' + st.pn + ' hosts with ' + degreeOf(st.pn) + ' connections each' + (r.faults === 'none' ? '' : r.faults === 'withhold' ? ', 1% of them withholding' : ', 1% of them crashing at 1 s') +
+        '. Times are from the first proofs; changes are against WOOF v1, the EIP at 1ba46bfc, on the same network, carrier and faults.';
+      renderStats(); renderChart(); setMap(r);
+    });
+    var R = prefs[gk] || (prefs[gk] = {});
+    ['woof-v1', 'gossip', 'woof-draft', 'ap'].forEach(function (p) {
+      if (!R[p]) getProof(p, false).then(function (r) { R[p] = r; if (pgroupKey() === gk && st.mode === 'proofs') { renderStats(); renderChart(); } });
+    });
+  }
   function update() {
+    if (st.mode === 'proofs') { updateProofs(); return; }
     var my = ++token, nk = netKey(), cards = Array.from(st.cards);
     netSel.value = st.net; $('aWire').value = st.wire;
     $('aNetNote').textContent = NET_NOTE[st.net] + ' ' + WIRE_NOTE[st.wire];
@@ -1549,16 +2460,27 @@ function seacastAdvanced() {
     $(vid).textContent = value;
     var el = $(did); el.textContent = d ? d.text : ''; el.className = 'adv-tile-d' + (d && d.cls ? ' ' + d.cls : '');
   }
-  function delta(v, ref, time) {
+  function delta(v, ref, time, same) {
     if (!isFinite(v) || !isFinite(ref) || !ref) return null;
     var ratio = v / ref, up = ratio > 1, p = Math.round(100 * (ratio - 1));
     var big = up ? ratio >= 2 : ratio <= 0.5;
-    if (!big && p === 0) return { text: 'same as every card', cls: '' };
+    if (!big && p === 0) return { text: same || 'same as every card', cls: '' };
     var mag = big ? (up ? ratio : 1 / ratio).toFixed(1) + '×' : Math.abs(p) + '%';
     return { text: (up ? '▲ ' : '▼ ') + mag + ' ' + (time ? (up ? 'slower' : 'faster') : (up ? 'more' : 'less')), cls: up ? 'bad' : 'good' };
   }
   function renderStats() {
     if (!cur) return;
+    if (st.mode === 'proofs') {
+      if (cur.mode !== 'proofs') return;
+      var Rp = prefs[pgroupKey()] || {}, v1 = Rp['woof-v1'], isV1 = st.proto === 'woof-v1';
+      var pd = function (v, ref, time) { return isV1 ? { text: 'the EIP\'s v1', cls: '' } : (ref == null ? null : delta(v, ref, time, 'same as WOOF v1')); };
+      tile('aV50', 'aD50', fmtT(cur.p95[0]), pd(cur.p95[0], v1 && v1.p95[0], true));
+      tile('aV99', 'aD99', fmtT(cur.p95[3]), pd(cur.p95[3], v1 && v1.p95[3], true));
+      tile('aVrx', 'aDrx', fmtT(cur.last), pd(cur.last, v1 && v1.last, true));
+      tile('aVsrc', 'aDsrc', cur.mbPerHost.toFixed(1) + ' MB', pd(cur.mbPerHost, v1 && v1.mbPerHost, false));
+      return;
+    }
+    if (cur.mode === 'proofs') return;
     var R = refs[netKey()] || {}, t4 = R.t4, all = sameSet(eff(), API.TIERS[4]);
     var dd = function (v, ref, time) { return all ? { text: 'every card on', cls: '' } : (ref == null ? null : delta(v, ref, time)); };
     tile('aV50', 'aD50', fmtT(cur.p50), dd(cur.p50, t4 && t4.p50, true));
@@ -1608,11 +2530,19 @@ function seacastAdvanced() {
     ctx.font = '11px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = C.text;
     for (var g = 0; g < 5; g++) ctx.fillText(REGIONS[g][0], REGIONS[g][1] * W, M.cy[g] - M.rad[g] - d - 6);
-    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath();
-    r.nodes[0].mesh.forEach(function (q) { ctx.moveTo(M.x[0], M.y[0]); ctx.lineTo(M.x[q], M.y[q]); });
-    ctx.stroke();
+    var proofs = r.mode === 'proofs';
+    if (!proofs) {
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath();
+      r.nodes[0].mesh.forEach(function (q) { ctx.moveTo(M.x[0], M.y[0]); ctx.lineTo(M.x[q], M.y[q]); });
+      ctx.stroke();
+    }
     var base = M.fi * n, buf = r.frameBuf;
-    for (var i = 1; i < n; i++) {
+    for (var i = proofs ? 0 : 1; i < n; i++) {
+      if (proofs && r.nodes[i].fault) {                         // a withholding or crashed host
+        ctx.beginPath(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+        ctx.moveTo(M.x[i] - d, M.y[i] - d); ctx.lineTo(M.x[i] + d, M.y[i] + d); ctx.moveTo(M.x[i] + d, M.y[i] - d); ctx.lineTo(M.x[i] - d, M.y[i] + d);
+        ctx.stroke(); continue;
+      }
       var p = buf ? buf[base + i] : 255;
       var fill = p === 255 ? C.qd : p === 0 ? null : p < 64 ? C.q1 : p < 127 ? C.q2 : p < 191 ? C.q3 : C.q4;
       ctx.beginPath();
@@ -1621,6 +2551,7 @@ function seacastAdvanced() {
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       else { ctx.fillStyle = C.surf; ctx.fill(); ctx.strokeStyle = C.ring; ctx.lineWidth = 1; ctx.stroke(); }
     }
+    if (proofs) return;
     var bx = M.x[0], by = M.y[0], s = Math.max(5, d * 2.2);
     ctx.beginPath(); ctx.moveTo(bx, by - s); ctx.lineTo(bx + s, by); ctx.lineTo(bx, by + s); ctx.lineTo(bx - s, by); ctx.closePath();
     ctx.fillStyle = C.ink; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.surf; ctx.stroke();
@@ -1630,12 +2561,16 @@ function seacastAdvanced() {
   }
   function readout() {
     var r = M.r; if (!r) return;
-    var t = M.fi * r.frameDt, buf = r.frameBuf, n = r.n, base = M.fi * n, k = 0;
-    for (var i = 1; i < n; i++) if (!buf || buf[base + i] === 255) k++;
+    var t = M.fi * r.frameDt, buf = r.frameBuf, n = r.n, base = M.fi * n, k = 0, proofs = r.mode === 'proofs', total = 0;
+    for (var i = proofs ? 0 : 1; i < n; i++) {
+      if (proofs && r.nodes[i].fault) continue;
+      total++;
+      if (!buf || buf[base + i] === 255) k++;
+    }
     $('aT').innerHTML = '';
     var b = document.createElement('b'); b.textContent = fmtT(t);
-    $('aT').appendChild(b); $('aT').appendChild(document.createTextNode(' after the builder published'));
-    $('aDone').textContent = k + ' of ' + (n - 1) + ' nodes have the payload';
+    $('aT').appendChild(b); $('aT').appendChild(document.createTextNode(proofs ? ' after the first proofs' : ' after the builder published'));
+    $('aDone').textContent = proofs ? k + ' of ' + total + ' hosts hold all ' + r.proofs + ' proofs' : k + ' of ' + (n - 1) + ' nodes have the payload';
     $('aScrub').value = M.fi;
   }
   function setMap(r) {
@@ -1678,11 +2613,19 @@ function seacastAdvanced() {
     var best = -1, bd = 144;
     for (var i = 0; i < r.n; i++) { var dx = M.x[i] - px, dy = M.y[i] - py, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = i; } }
     if (best < 0) { mapTip.hidden = true; return; }
-    var nd = r.nodes[best], p = r.frameBuf ? r.frameBuf[M.fi * r.n + best] : 255;
-    var lines = [best === 0 ? 'The builder, ' + REGIONS[nd.region][0] : 'Node ' + best + ', ' + REGIONS[nd.region][0],
-      nd.dc ? LINK.dc : LINK.home,
-      best === 0 ? 'Publishes at 0 ms' : p === 255 ? 'Had the payload at ' + fmtT(r.doneAt[best]) :
-        (p === 0 ? 'No chunks yet' : 'Holds ' + Math.round(100 * p / 254) + '% of what it needs') + '; has it at ' + fmtT(r.doneAt[best])];
+    var nd = r.nodes[best], p = r.frameBuf ? r.frameBuf[M.fi * r.n + best] : 255, lines;
+    if (r.mode === 'proofs') {
+      var held = p === 255 ? r.proofs : Math.round(r.proofs * p / 254);
+      lines = ['Host ' + best + ', ' + REGIONS[nd.region][0], nd.dc ? LINK.dc : LINK.home];
+      if (nd.agg) lines.push('An aggregator: broadcasts a proof');
+      if (nd.fault) lines.push(nd.fault === 1 ? 'Withholds: never sends a piece or a proof' : 'Crashes 1 s after the first proofs');
+      else lines.push((p === 255 ? 'Holds every proof' : 'Holds ' + held + ' of ' + r.proofs + ' proofs') + '; all four of every committee at ' + fmtT(r.doneAt[best]));
+    } else {
+      lines = [best === 0 ? 'The builder, ' + REGIONS[nd.region][0] : 'Node ' + best + ', ' + REGIONS[nd.region][0],
+        nd.dc ? LINK.dc : LINK.home,
+        best === 0 ? 'Publishes at 0 ms' : p === 255 ? 'Had the payload at ' + fmtT(r.doneAt[best]) :
+          (p === 0 ? 'No chunks yet' : 'Holds ' + Math.round(100 * p / 254) + '% of what it needs') + '; has it at ' + fmtT(r.doneAt[best])];
+    }
     mapTip.textContent = '';
     lines.forEach(function (s, k) { var e = document.createElement('div'); e.textContent = s; if (k) e.className = 'n'; mapTip.appendChild(e); });
     mapTip.hidden = false;
@@ -1697,9 +2640,17 @@ function seacastAdvanced() {
   var ch = null;
   function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
   function series() {
+    if (st.mode === 'proofs') {
+      var Rp = prefs[pgroupKey()] || {}, pout = [], key = st.measure === 1 ? 't1' : 't4';
+      if (cur && cur.mode === 'proofs') pout.push({ name: 'This run: ' + PROTO_LABEL[st.proto], color: 'var(--s1)', r: cur });
+      if (Rp['woof-v1'] && st.proto !== 'woof-v1') pout.push({ name: 'WOOF v1', color: 'var(--s2)', r: Rp['woof-v1'] });
+      if (Rp.gossip && st.proto !== 'gossip' && st.cmpG) pout.push({ name: 'gossipsub, full proofs', color: 'var(--s3)', r: Rp.gossip });
+      pout.forEach(function (s) { s.t = s.r[key].filter(function (v) { return v !== null; }).sort(function (a, b) { return a - b; }); });
+      return pout;
+    }
     var R = refs[netKey()] || {}, out = [];
     var all = sameSet(eff(), API.TIERS[4]), zero = effective(st.cards).length === 0;
-    if (cur) out.push({ name: 'This run: ' + describe(eff()), color: 'var(--s1)', r: cur });
+    if (cur && cur.mode !== 'proofs') out.push({ name: 'This run: ' + describe(eff()), color: 'var(--s1)', r: cur });
     if (R.t4 && !all) out.push({ name: 'Every card (tier 4)', color: 'var(--s2)', r: R.t4 });
     if (R.b0 && !zero && st.cmp0) out.push({ name: 'Whole message (card 0)', color: 'var(--s3)', r: R.b0 });
     out.forEach(function (s) {
@@ -1720,8 +2671,24 @@ function seacastAdvanced() {
       var k = document.createElement('span'); k.className = 'adv-key'; k.style.background = s.color;
       sp.appendChild(k); sp.appendChild(document.createTextNode(s.name)); key.appendChild(sp);
     });
+    var proofs = st.mode === 'proofs';
+    $('aChartH').textContent = proofs ? 'Share of hosts holding ' + (st.measure === 1 ? 'one proof' : 'all four proofs') + ' of every committee, by time since the first proofs'
+      : 'Share of nodes holding the payload, by time since the builder published';
+    if (proofs) {
+      var ml = document.createElement('label'), ms = document.createElement('select');
+      ms.id = 'aMeasure'; ms.setAttribute('aria-label', 'What the chart counts');
+      fillSelect(ms, [[4, 'All four proofs of every committee'], [1, 'One proof of every committee']], st.measure);
+      ms.addEventListener('change', function () { st.measure = +ms.value; renderChart(); });
+      ml.appendChild(ms); key.appendChild(ml);
+      if (st.proto !== 'gossip') {
+        var gl = document.createElement('label'), gb = document.createElement('input');
+        gb.type = 'checkbox'; gb.checked = st.cmpG; gb.id = 'aCmpG';
+        gb.addEventListener('change', function () { st.cmpG = gb.checked; renderChart(); });
+        gl.appendChild(gb); gl.appendChild(document.createTextNode('Compare with gossipsub, full proofs')); key.appendChild(gl);
+      }
+    }
     var zero = effective(st.cards).length === 0;
-    if (!zero) {
+    if (!proofs && !zero) {
       var lab = document.createElement('label'), cb = document.createElement('input');
       cb.type = 'checkbox'; cb.checked = st.cmp0; cb.id = 'aCmp0';
       cb.addEventListener('change', function () { st.cmp0 = cb.checked; renderChart(); });
@@ -1756,9 +2723,11 @@ function seacastAdvanced() {
     });
     var cross = el('line', { y1: T, y2: H - B, stroke: 'var(--border-strong)', 'stroke-width': 1, visibility: 'hidden' }, svg);
     ch = { list: list, sx: sx, X: X, L: L, W: W, Rm: Rm, cross: cross };
-    svg.setAttribute('aria-label', 'Line chart of the share of nodes holding the payload over time. ' + list.map(function (s) {
-      return s.name + ': half by ' + fmtT(s.r.p50) + ', 99% by ' + fmtT(s.r.p99) + '.';
-    }).join(' '));
+    svg.setAttribute('aria-label', proofs ? 'Line chart of the share of hosts holding ' + (st.measure === 1 ? 'one proof' : 'all four proofs') + ' of every committee over time. ' +
+      list.map(function (s) { return s.name + ': 95% by ' + fmtT(s.r.p95[st.measure === 1 ? 0 : 3]) + '.'; }).join(' ')
+      : 'Line chart of the share of nodes holding the payload over time. ' + list.map(function (s) {
+        return s.name + ': half by ' + fmtT(s.r.p50) + ', 99% by ' + fmtT(s.r.p99) + '.';
+      }).join(' '));
     renderTable();
   }
   function share(s, t) {
@@ -1773,7 +2742,7 @@ function seacastAdvanced() {
     var t = (px - ch.L) / (ch.W - ch.L - ch.Rm) * ch.X;
     ch.cross.setAttribute('x1', px); ch.cross.setAttribute('x2', px); ch.cross.setAttribute('visibility', 'visible');
     tip.textContent = '';
-    var h = document.createElement('div'); h.className = 'n'; h.textContent = fmtT(t) + ' after publishing'; tip.appendChild(h);
+    var h = document.createElement('div'); h.className = 'n'; h.textContent = fmtT(t) + (st.mode === 'proofs' ? ' after the first proofs' : ' after publishing'); tip.appendChild(h);
     ch.list.forEach(function (s) {
       var row = document.createElement('div');
       var v = document.createElement('span'); v.className = 'v'; v.textContent = Math.round(share(s, t) * 100) + '% ';
@@ -1789,9 +2758,30 @@ function seacastAdvanced() {
   function hideTip() { tip.hidden = true; if (ch) ch.cross.setAttribute('visibility', 'hidden'); }
   svg.addEventListener('pointerleave', hideTip);
   function renderTable() {
+    if (st.mode === 'proofs') {
+      var Rp = prefs[pgroupKey()] || {}, tbp = $('aTbl');
+      tbp.textContent = '';
+      $('aTblCap').hidden = false;
+      $('aTblCap').textContent = 'This model, ' + st.pn + ' hosts: when 95% of hosts hold k proofs of every committee, from the first proofs; the last host to hold all four; the megabytes each host sent, and the share of them that was the signed header.';
+      var trp = document.createElement('tr');
+      ['', '1 proof', '2', '3', '4', 'Last host', 'MB per host', 'Header'].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; trp.appendChild(th); });
+      tbp.appendChild(trp);
+      PROTOS.forEach(function (p) {
+        var r = p === st.proto && cur && cur.mode === 'proofs' ? cur : Rp[p];
+        if (!r) return;
+        var row = document.createElement('tr');
+        [PROTO_LABEL[p] + (p === st.proto ? ' (this run)' : ''), fmtT(r.p95[0]), fmtT(r.p95[1]), fmtT(r.p95[2]), fmtT(r.p95[3]), fmtT(r.last),
+          r.mbPerHost.toFixed(1), r.headerShare ? (100 * r.headerShare).toFixed(1) + '%' : 'none'].forEach(function (v) {
+          var td = document.createElement('td'); td.textContent = v; row.appendChild(td);
+        });
+        tbp.appendChild(row);
+      });
+      return;
+    }
+    $('aTblCap').hidden = true;
     var R = refs[netKey()] || {}, rowsT = [];
     var all = sameSet(eff(), API.TIERS[4]), zero = effective(st.cards).length === 0;
-    if (cur) rowsT.push(['This run', cur]);
+    if (cur && cur.mode !== 'proofs') rowsT.push(['This run', cur]);
     if (R.t4 && !all) rowsT.push(['Every card', R.t4]);
     if (R.g4 && st.wire !== 'gossipsub' && !zero) rowsT.push(['Every card, gossipsub', R.g4]);
     if (R.b0 && !zero) rowsT.push(['Card 0', R.b0]);
