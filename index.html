@@ -437,6 +437,7 @@ margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
 <div class="adv-row">
 <label>Network <select id="aNet"></select></label>
 <label>Nodes <select id="aN"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option></select></label>
+<label>Carrier <select id="aWire"><option value="gossipsub" selected>gossipsub</option><option value="waggle">Waggle</option><option value="waggle-split">Waggle, holdings on their own stream</option></select></label>
 <button id="aSeed" type="button">New network</button>
 <span id="aSeedL"></span>
 </div>
@@ -481,7 +482,7 @@ margin:44px 0 0;padding-top:28px;border-top:1px solid var(--border)}
 <div class="adv-plot"><svg id="aSvg" role="img"></svg><div class="adv-tip" id="aTip" hidden></div></div>
 <details class="adv-tbl"><summary>Show the numbers as a table</summary><div class="adv-tablewrap"><table id="aTbl"></table></div></details>
 </div>
-<p class="note">How this works: the simulator runs the pseudocode of <code>seacast-lite.md</code> in Csaba Kiraly's <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> one event at a time, for one 1 MiB payload: 64 data chunks of about 12 KB, and with card 6 as many parity chunks. Its network is the one the spec's own toy simulator uses: home links at 50 Mbps up and 100 down, datacenter links at 1 Gbps, one-way latencies of 8 to 110 ms between five regions, 70 connections per node (35 at 100 nodes) of which 8 form the gossipsub mesh, and a 700 ms heartbeat. Each card switches on and off on its own, as the toy's <code>--without</code> does, and a card whose needs are off runs without them. On the toy's recorded test cells it comes within about 10% on time and bytes. It is a model, so its numbers are not measurements. What each card does and what it costs: <a href="https://notes.ethereum.org/@cskiraly/segmented-stack-cards">Segmented payload diffusion, card by card</a>.</p>
+<p class="note">How this works: the simulator runs the pseudocode of <code>seacast-lite.md</code> in Csaba Kiraly's <a href="https://github.com/cskiraly/seacast-spec">seacast-spec</a> one event at a time, for one 1 MiB payload: 64 data chunks of about 12 KB, and with card 6 as many parity chunks. Its network is the one the spec's own toy simulator uses: home links at 50 Mbps up and 100 down, datacenter links at 1 Gbps, one-way latencies of 8 to 110 ms between five regions, 70 connections per node (35 at 100 nodes) of which 8 form the gossipsub mesh, and a 700 ms heartbeat. The carrier is gossipsub unless you pick <a href="https://github.com/sukunrt/go-waggle/blob/main/spec/waggle.md">Waggle</a>, libp2p's draft pubsub protocol for objects built from pieces: there SEACAST's own message encoding travels in Waggle's frames, as <code>seacast-bindings.md</code> §3 defines it, with the relations, heartbeat and gossip of the gossipsub path, as Csaba's <code>waggle-devnet</code> branch of Prysm runs it. Card 0 has no Waggle form and stays on gossipsub. Each card switches on and off on its own, as the toy's <code>--without</code> does, and a card whose needs are off runs without them. On the toy's recorded test cells it comes within about 10% on time and bytes. It is a model, so its numbers are not measurements. What each card does and what it costs: <a href="https://notes.ethereum.org/@cskiraly/segmented-stack-cards">Segmented payload diffusion, card by card</a>.</p>
 </details>
 <script>
 // SEACAST, every card: an event-driven model of seacast-lite.md (cskiraly/seacast-spec) with each of
@@ -604,6 +605,21 @@ function seacastAdvanced() {
     const ID = seg ? 56 : 20;                                  // a chunk's structured id, or the Altair id
     const HAVE_LEN = 4 + 1 + 32 + Math.ceil(N / 8);
     const R = on[11] ? C.R : C.R_UNCODED;
+
+    // ---- the carrier: gossipsub (seacast-lite.md's wire), or Waggle (seacast-bindings.md §3), which
+    // carries SEACAST's own encoding, one message per ObjectPieces after Waggle's uvarint length:
+    // objectID the 35-byte group id, piecesMetadata the encoded message (a chunk's kind byte alone),
+    // pieces a chunk's body. Its relations, heartbeat and gossip are the gossipsub path's, as the
+    // waggle-devnet branch runs it. Card 0 has no Waggle form: it stays today's gossipsub.
+    const waggle = seg && (opt.wire === 'waggle' || opt.wire === 'waggle-split');
+    const split = waggle && opt.wire === 'waggle-split';     // holdings on a stream of their own (SplitUrgent)
+    if (waggle) on[7] = true;                                 // the encoding carries holdings as bitmaps only
+    const uv = x => (x < 128 ? 1 : x < 16384 ? 2 : 3);
+    const pbField = len => 1 + uv(len) + len;
+    const wFrame = (meta, body) => { const s = pbField(35) + pbField(meta) + (body ? pbField(body) : 0); return uv(s) + s; };
+    const W_CHUNK = wFrame(1, 135 + 32 * proofLen + segData); // seacast-lite.md's Chunk, design A (§1.5 there)
+    const wHave = b => wFrame(1 + 40 + b);                    // kind, group 35, flags 1, offset 4, bitmap
+    const wWant = top => wFrame(1 + 41 + (top >> 3) + 1);     // kind, group 35, flags 1, hops 1, offset 4, bitmap
 
     const bnew = () => new Uint32Array(NW);
     const bset = (b, i) => { b[i >>> 5] |= (1 << (i & 31)); };
@@ -745,6 +761,12 @@ function seacastAdvanced() {
       ps.kicked = false;
       for (;;) {
         if (!deep && ps.inSvc) {                 // §7.3: one entry at a time; the transport wakes us
+          while (split && ps.urgent.length) {    // the urgent lane's own stream does not wait for the chunk
+            const u = ps.urgent.shift();
+            if (u === ps.pendHave) ps.pendHave = null;
+            u.data = 0; u.ctrl = ctrlBytes(u); nd.txCtrl += u.ctrl;
+            depart(nd, ps, u);
+          }
           if (!ps.blocked) { ps.blocked = true; if (on[14] && ps.inLine) wakeFront(nd); }   // write_waits
           return;
         }
@@ -833,8 +855,18 @@ function seacastAdvanced() {
       bset(ps.pushed, i); ps.nPushed++;
     }
 
+    function topBit(bits) {
+      for (let w = NW - 1; w >= 0; w--) if (bits[w]) return (w << 5) + 31 - Math.clz32(bits[w]);
+      return -1;
+    }
     function ctrlBytes(e) {
       let b = 0;
+      if (waggle) {                              // one ObjectPieces per message; bitmaps drop trailing zero bytes
+        if (e.have) b += wHave((topBit(e.have) >> 3) + 1);
+        if (e.ihave) b += wHave((topBit(e.ihave) >> 3) + 1);
+        if (e.iw) b += wWant(Math.max.apply(null, e.iw));
+        return b;
+      }
       if (e.have) b += FIELD + FIELD + HAVE_LEN;
       if (e.idw) b += FIELD + e.idw.length * (FIELD + ID);
       if (e.ihave) b += FIELD + FIELD + TOPIC + (on[7] ? FIELD + HAVE_LEN : bpop(e.ihave) * (FIELD + ID));
@@ -842,7 +874,7 @@ function seacastAdvanced() {
       return b + FRAME;
     }
     function transmit(nd, ps, e) {
-      e.data = e.c >= 0 ? CHUNK : 0;
+      e.data = e.c >= 0 ? (waggle ? W_CHUNK : CHUNK) : 0;
       e.ctrl = ctrlBytes(e);
       nd.txData += e.data; nd.txCtrl += e.ctrl;
       ps.tq.push(e);
@@ -1284,7 +1316,8 @@ function seacastAdvanced() {
     const rank = q => times[Math.max(0, Math.ceil(q * m) - 1)];
     const src = nodes[0];
     return {
-      cards: on.map((v, i) => (v ? i : 0)).filter(Boolean), n, net: opt.net, seed, K, N, chunkBytes: CHUNK,
+      cards: on.map((v, i) => (v ? i : 0)).filter(Boolean), n, net: opt.net, seed, K, N,
+      wire: waggle ? (split ? 'waggle-split' : 'waggle') : 'gossipsub', chunkBytes: waggle ? W_CHUNK : CHUNK,
       p50: rank(0.5), p90: rank(0.9), p99: rank(0.99), max: times[m - 1], missing: times.filter(t => t === Infinity).length,
       copies: rx / m / C.COMPRESSED, dataCopies: rxData / m / C.COMPRESSED, ctrlCopies: rxCtrl / m / C.COMPRESSED,
       sourceUp: (src.txData + src.txCtrl) / C.COMPRESSED, dupPerNode: dup / m,
@@ -1331,10 +1364,15 @@ function seacastAdvanced() {
     dc20: 'A fifth of the nodes in datacenters at 1 Gbps, the builder and the rest at home.',
     bld: 'Every node at home except the builder, which is in a datacenter at 1 Gbps.'
   };
+  var WIRE_NOTE = {
+    gossipsub: 'Carried on gossipsub, as seacast-lite.md specifies: chunks are gossipsub messages, and holdings, offers and asks ride in IDONTWANT, IHAVE and IWANT.',
+    waggle: 'Carried on Waggle, libp2p\'s draft successor to gossipsub (seacast-bindings.md §3): each SEACAST message is one Waggle frame, and the relations, heartbeat and gossip are the gossipsub path\'s.',
+    'waggle-split': 'Carried on Waggle (seacast-bindings.md §3), with holdings on a stream of their own, so that they never wait behind a chunk being sent; the spec lists this for later study.'
+  };
   var REGIONS = [['Europe', 0.52], ['NA east', 0.28], ['NA west', 0.11], ['Asia', 0.81], ['Elsewhere', 0.66]];   // name, x
   var degreeOf = function (n) { return Math.min(70, Math.round(0.35 * n)); };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var st = { net: 'home', n: 200, seed: 7, cards: new Set(API.TIERS[4]), speed: 0.25, cmp0: false };
+  var st = { net: 'home', n: 200, seed: 7, wire: 'gossipsub', cards: new Set(API.TIERS[4]), speed: 0.25, cmp0: false };
 
   // ---- the simulator runs in a worker, or here if a worker cannot start
   function pack(r) {
@@ -1361,19 +1399,23 @@ function seacastAdvanced() {
     });
   }
   var cache = new Map(), inflight = new Map();
-  var netKey = function () { return st.net + '|' + st.n + '|' + st.seed; };
-  function effective(cards) {          // with card 1 off only card 15 still acts
+  var netKey = function () { return st.net + '|' + st.n + '|' + st.seed + '|' + st.wire; };
+  function effective(cards, wire) {    // with card 1 off only card 15 still acts; Waggle's binding needs card 7
     var a = Array.from(cards).sort(function (x, y) { return x - y; });
-    return a.indexOf(1) < 0 ? a.filter(function (c) { return c === 15; }) : a;
+    if (a.indexOf(1) < 0) return a.filter(function (c) { return c === 15; });
+    if ((wire || st.wire) !== 'gossipsub' && a.indexOf(7) < 0) { a.push(7); a.sort(function (x, y) { return x - y; }); }
+    return a;
   }
-  function get(cards, record) {
-    var base = netKey() + '|' + effective(cards).join('.'), kr = base + '|r', kp = base + '|p';
+  var eff = function () { return new Set(effective(st.cards)); };
+  function get(cards, record, wire) {
+    wire = wire || st.wire;
+    var base = [st.net, st.n, st.seed, wire, effective(cards, wire).join('.')].join('|'), kr = base + '|r', kp = base + '|p';
     if (cache.has(kr)) return Promise.resolve(cache.get(kr));
     if (!record && cache.has(kp)) return Promise.resolve(cache.get(kp));
     if (inflight.has(kr)) return inflight.get(kr);
     if (!record && inflight.has(kp)) return inflight.get(kp);
     var k = record ? kr : kp;
-    var p = simulate({ n: st.n, degree: degreeOf(st.n), net: st.net, seed: st.seed, cards: effective(cards), record: record, frameDt: 0.005 })
+    var p = simulate({ n: st.n, degree: degreeOf(st.n), net: st.net, seed: st.seed, wire: wire, cards: effective(cards, wire), record: record, frameDt: 0.005 })
       .then(function (r) {
         cache.set(k, r); inflight.delete(k);
         while (cache.size > 30) cache.delete(cache.keys().next().value);
@@ -1437,21 +1479,27 @@ function seacastAdvanced() {
     $('aGroups').appendChild(div);
   });
   function syncCards() {
-    var seg = st.cards.has(1);
+    var seg = st.cards.has(1), on = eff();
     for (var c = 1; c <= 17; c++) {
       var b = boxes[c];
-      b.checked = st.cards.has(c);
+      var forced = c === 7 && seg && st.wire !== 'gossipsub';
+      b.checked = st.cards.has(c) || forced;
       var dead = !seg && c !== 1 && c !== 15;
-      b.disabled = dead;
+      b.disabled = dead || forced;
       rows[c].classList.toggle('off', dead);
-      var miss = (API.NEEDS[c] || []).filter(function (d) { return !st.cards.has(d); });
+      var miss = (API.NEEDS[c] || []).filter(function (d) { return !on.has(d); });
       var el = needEls[c];
-      if (b.checked && !dead && miss.length) {
+      if (forced) {
+        el.hidden = false;
+        el.textContent = 'Always on with Waggle, whose binding carries holdings as bitmaps.';
+      } else if (b.checked && !dead && miss.length) {
         el.hidden = false;
         el.textContent = 'Needs card' + (miss.length > 1 ? 's ' : ' ') + miss.join(' and ') + ', which ' + (miss.length > 1 ? 'are' : 'is') + ' off.';
       } else el.hidden = true;
     }
     $('aHint0').hidden = seg;
+    $('aHint0').textContent = 'Card 1 is off, so the payload travels whole as one gossip message, as it does today (card 0). Only card 15 still has something to act on.' +
+      (st.wire !== 'gossipsub' ? ' Card 0 has no Waggle form, so it runs on gossipsub.' : '');
     var pres = root.querySelectorAll('.adv-presets button');
     for (var i = 0; i < pres.length; i++) {
       var t = +pres[i].dataset.tier;
@@ -1464,6 +1512,7 @@ function seacastAdvanced() {
   });
   netSel.addEventListener('change', function () { st.net = netSel.value; update(); });
   $('aN').addEventListener('change', function () { st.n = +$('aN').value; update(); });
+  $('aWire').addEventListener('change', function () { st.wire = $('aWire').value; syncCards(); update(); });
   $('aSeed').addEventListener('click', function () { st.seed = 1 + Math.floor(Math.random() * 9999); update(); });
   var timer = 0;
   function schedule() { clearTimeout(timer); timer = setTimeout(update, 160); }
@@ -1472,8 +1521,8 @@ function seacastAdvanced() {
   var cur = null, refs = {}, token = 0;
   function update() {
     var my = ++token, nk = netKey(), cards = Array.from(st.cards);
-    netSel.value = st.net;
-    $('aNetNote').textContent = NET_NOTE[st.net];
+    netSel.value = st.net; $('aWire').value = st.wire;
+    $('aNetNote').textContent = NET_NOTE[st.net] + ' ' + WIRE_NOTE[st.wire];
     $('aSeedL').textContent = 'network #' + st.seed;
     root.classList.add('busy');
     $('aStatus').textContent = 'Simulating ' + st.n + ' nodes…';
@@ -1482,14 +1531,17 @@ function seacastAdvanced() {
       if (my !== token) return;
       cur = r; root.classList.remove('busy');
       var conns = degreeOf(st.n);
-      $('aStatus').textContent = (r.K > 1 ? 'The payload goes out as ' + r.N + ' chunks of ' + Math.round(r.chunkBytes / 1000) + ' KB. ' :
-        'The payload goes out as one gossip message of 746 KB. ') + st.n + ' nodes, ' + conns + ' connections each, 8 of them in the mesh. ' +
-        'Changes are against every card on, on the same network.';
+      var onWaggle = r.wire !== 'gossipsub';
+      $('aStatus').textContent = (r.K > 1 ? 'The payload goes out as ' + r.N + ' chunks of ' + Math.round(r.chunkBytes / 1000) + ' KB' +
+        (onWaggle ? ' on Waggle. ' : ' on gossipsub. ') : 'The payload goes out on gossipsub as one message of 746 KB. ') +
+        st.n + ' nodes, ' + conns + ' connections each, 8 of them in ' + (onWaggle ? 'SEACAST\'s own push relation. ' : 'the gossipsub mesh. ') +
+        'Changes are against every card on, on the same network and carrier.';
       renderStats(); renderChart(); setMap(r);
     });
     var R = refs[nk] || (refs[nk] = {});
     if (!R.t4) get(API.TIERS[4], false).then(function (r) { R.t4 = r; if (netKey() === nk) { renderStats(); renderChart(); } });
     if (!R.b0) get([], false).then(function (r) { R.b0 = r; if (netKey() === nk) renderChart(); });
+    if (st.wire !== 'gossipsub' && !R.g4) get(API.TIERS[4], false, 'gossipsub').then(function (r) { R.g4 = r; if (netKey() === nk) renderTable(); });
   }
 
   // ---- the stat tiles
@@ -1507,7 +1559,7 @@ function seacastAdvanced() {
   }
   function renderStats() {
     if (!cur) return;
-    var R = refs[netKey()] || {}, t4 = R.t4, all = sameSet(st.cards, API.TIERS[4]);
+    var R = refs[netKey()] || {}, t4 = R.t4, all = sameSet(eff(), API.TIERS[4]);
     var dd = function (v, ref, time) { return all ? { text: 'every card on', cls: '' } : (ref == null ? null : delta(v, ref, time)); };
     tile('aV50', 'aD50', fmtT(cur.p50), dd(cur.p50, t4 && t4.p50, true));
     tile('aV99', 'aD99', fmtT(cur.p99), dd(cur.p99, t4 && t4.p99, true));
@@ -1646,8 +1698,8 @@ function seacastAdvanced() {
   function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
   function series() {
     var R = refs[netKey()] || {}, out = [];
-    var all = sameSet(st.cards, API.TIERS[4]), zero = effective(st.cards).length === 0;
-    if (cur) out.push({ name: 'This run: ' + describe(st.cards), color: 'var(--s1)', r: cur });
+    var all = sameSet(eff(), API.TIERS[4]), zero = effective(st.cards).length === 0;
+    if (cur) out.push({ name: 'This run: ' + describe(eff()), color: 'var(--s1)', r: cur });
     if (R.t4 && !all) out.push({ name: 'Every card (tier 4)', color: 'var(--s2)', r: R.t4 });
     if (R.b0 && !zero && st.cmp0) out.push({ name: 'Whole message (card 0)', color: 'var(--s3)', r: R.b0 });
     out.forEach(function (s) {
@@ -1738,18 +1790,19 @@ function seacastAdvanced() {
   svg.addEventListener('pointerleave', hideTip);
   function renderTable() {
     var R = refs[netKey()] || {}, rowsT = [];
-    var all = sameSet(st.cards, API.TIERS[4]), zero = effective(st.cards).length === 0;
+    var all = sameSet(eff(), API.TIERS[4]), zero = effective(st.cards).length === 0;
     if (cur) rowsT.push(['This run', cur]);
     if (R.t4 && !all) rowsT.push(['Every card', R.t4]);
+    if (R.g4 && st.wire !== 'gossipsub' && !zero) rowsT.push(['Every card, gossipsub', R.g4]);
     if (R.b0 && !zero) rowsT.push(['Card 0', R.b0]);
     var tb = $('aTbl'); tb.textContent = '';
-    var head = ['', 'Half have it', '90%', '99%', 'All', 'Received', 'Builder sent'];
+    var head = ['', 'Half have it', '90%', '99%', 'All', 'Received', 'Control', 'Builder sent'];
     var tr = document.createElement('tr');
     head.forEach(function (h) { var th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
     tb.appendChild(tr);
     rowsT.forEach(function (x) {
       var r = x[1], row = document.createElement('tr');
-      [x[0], fmtT(r.p50), fmtT(r.p90), fmtT(r.p99), fmtT(r.max), fmtX(r.copies), fmtX(r.sourceUp)].forEach(function (v) {
+      [x[0], fmtT(r.p50), fmtT(r.p90), fmtT(r.p99), fmtT(r.max), fmtX(r.copies), r.ctrlCopies.toFixed(3) + '×', fmtX(r.sourceUp)].forEach(function (v) {
         var td = document.createElement('td'); td.textContent = v; row.appendChild(td);
       });
       tb.appendChild(row);
